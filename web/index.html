@@ -12,7 +12,7 @@
     <header class="topbar">
       <a class="brand" href="#" aria-label="CLIP AI"><span class="brand-mark">C</span><span>CLIP <b>AI</b></span></a>
       <div class="project-name"><span class="live-dot"></span><input id="projectName" value="مشروعي الجديد" aria-label="اسم المشروع"><span id="saveState">محفوظ محليًا</span></div>
-      <div class="top-actions"><span class="points-balance" id="pointsBalance">0 نقطة</span><button class="quiet-btn" id="helpBtn">مساعدة</button><button class="export-btn" id="exportBtn" disabled>تصدير MP4 <span>↗</span></button></div>
+      <div class="top-actions"><span class="points-balance" id="pointsBalance">0 كوينز زرقاء</span><button class="quiet-btn" id="helpBtn">مساعدة</button><button class="export-btn" id="exportBtn" disabled>تصدير MP4 <span>↗</span></button></div>
     </header>
     <main class="app-shell">
       <aside class="sidebar">
@@ -84,6 +84,15 @@
           <div class="timeline-footer"><span>حدد مقطعًا ثم اضبط البداية والنهاية من لوحة الخصائص.</span><span id="totalDuration">00:00</span></div>
         </section>
         <section class="export-panel"><div><b>محرك التصدير</b><p id="engineStatus">سيتم تجهيز محرك FFmpeg داخل المتصفح عند أول تصدير.</p></div><div class="progress-wrap" id="progressWrap" hidden><progress id="exportProgress" max="100" value="0"></progress><span id="progressText">0%</span></div></section>
+        <section class="creator-plan-panel" aria-labelledby="creatorPlanTitle">
+          <div class="creator-plan-heading"><div><span class="eyebrow">CREATOR ACCESS</span><h2 id="creatorPlanTitle">نظام الوصول والمكافآت</h2><p>ابدأ مجانًا، أو اكسب كوينز زرقاء من مهام مشاركة الجهاز الاختيارية بعد تنفيذها والتحقق منها.</p></div><span class="blue-coin" aria-label="كوينز زرقاء">◆</span></div>
+          <div class="creator-plan-grid">
+            <article><b>الخطة المجانية</b><strong>فيديو واحد · 15 ثانية</strong><small>قص ومونتاج، مع علامة CLIP AI المائية. سيُطلب إعلان قبل التصدير بعد ربط مزود إعلانات معتمد.</small></article>
+            <article><b>كوينز زرقاء</b><strong>رصيدك: <span id="creatorCoinBalance">0</span></strong><small>تُكسب عند إكمال مهمة معالجة اختيارية ومؤكدة، لا بمجرد الضغط على موافقة مشاركة الهاتف.</small></article>
+            <article><b>إزالة القيود</b><strong>بالكوينز أو الاشتراك</strong><small>يمكن استبدال الكوينز لإزالة العلامة المائية والإعلان. تكلفة الاستبدال لم تُحدد بعد.</small></article>
+          </div>
+          <p class="creator-plan-notice" role="status">تنبيه: مزود الإعلانات، والتحقق من الاشتراك، ومحرك توزيع المهام والمكافآت الموثقة لم تُربط بعد. لن نعرض إعلانًا وهميًا أو نمنح كوينز مقابل مشاركة غير منفذة.</p>
+        </section>
         <footer>CLIP AI © 2026 <span>نسخة ويب قيد البناء — لا تُغلق الصفحة أثناء التصدير</span></footer>
       </section>
     </main>
@@ -103,7 +112,7 @@
           <li>لن نُخفي المعالجة في الخلفية، ولن نبدأ أي مهمة موزعة دون شرحها وطلب موافقتك عليها.</li>
         </ul>
         <p class="consent-note">مهم: ميزة توزيع المهام بين الأجهزة غير مفعّلة حاليًا في هذه النسخة. اختيارك الآن يحدد تفضيلك فقط، وأي مشاركة فعلية مستقبلًا ستحتاج موافقة منفصلة قبل كل مهمة.</p>
-        <p class="consent-reward">مكافأة اختيارية: عند الموافقة ستحصل على <strong>+100 نقطة ترحيبية تجريبية</strong> داخل CLIP AI. هذه النقاط ليست مالًا ولا يمكن سحبها حاليًا، والموافقة لا تشغّل جهازك ولا تبدأ أي مهمة. يمكنك اختيار الاستخدام المحلي فقط دون خسارة إمكانية استخدام المحرر.</p><div class="consent-actions">
+        <p class="consent-reward">لا تُمنح كوينز لمجرد الموافقة. ستُضاف المكافأة فقط بعد تنفيذ مهمة مشاركة اختيارية والتحقق من اكتمالها، وسيظهر لك مقدارها قبل الموافقة على المهمة. الكوينز رصيد داخل التطبيق وليست مالًا ولا يمكن سحبها حاليًا.</p><div class="consent-actions">
           <button id="consentOptIn" type="button" class="primary-btn">أوافق على المشاركة الاختيارية مستقبلًا</button>
           <button id="consentContinueLocal" type="button" class="secondary-btn">استخدام CLIP AI دون مشاركة جهازي</button>
         </div>

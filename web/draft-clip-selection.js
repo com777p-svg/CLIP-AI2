@@ -23,7 +23,7 @@ export function buildDraftClipRanges(suggestions, durationSeconds, {
     const start = Number(item?.start), end = Number(item?.end);
     const score = Number(item?.heuristicScore);
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
-    if (!Number.isFinite(score) || score < minHeuristicScore) return null;
+    if (!Number.isFinite(score) || score < minHeuristicScore || end - start < minDuration) return null;
     const paddedStart = Math.max(0, start - before);
     const paddedEnd = Math.min(duration, end + after);
     if (paddedEnd - paddedStart < minDuration) return null;

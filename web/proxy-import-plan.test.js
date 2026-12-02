@@ -50,7 +50,7 @@ test("rejects invalid duration and candidate timestamps", () => {
 
 test("respects a small byte budget and prioritizes stronger moments", () => {
   const plan = buildSelectiveRenditionPlan({
-    durationSeconds: 3600,
+    durationSeconds: 600,
     maxSourceBytes: 2_000_000,
     reserveBytes: 100_000,
     proxyBitrateBps: 10_000,
@@ -58,7 +58,7 @@ test("respects a small byte budget and prioritizes stronger moments", () => {
     contextPadSeconds: 0,
     candidates: [
       { id: "long-low", start: 10, end: 300, editorialScore: 20 },
-      { id: "short-high", start: 600, end: 605, editorialScore: 99 }
+      { id: "short-high", start: 500, end: 505, editorialScore: 99 }
     ],
     sourceSupportsRangedRenditions: true
   });

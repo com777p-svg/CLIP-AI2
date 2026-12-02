@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildSelectiveRenditionPlan, DEFAULT_MEDIA_BUDGET_BYTES } from "./proxy-import-plan.js";
 
-test("plans low-resolution analysis and selected high-quality ranges", () => {
+test("plans 144p analysis and selected higher-quality source ranges", () => {
   const plan = buildSelectiveRenditionPlan({
     durationSeconds: 3600,
     candidates: [
@@ -16,7 +16,8 @@ test("plans low-resolution analysis and selected high-quality ranges", () => {
   assert.equal(plan.exportRendition.label, "720p");
   assert.equal(plan.selectedSourceRanges.length, 2);
   assert.deepEqual(plan.selectedSourceRanges[0].candidateIds, ["a", "b"]);
-  assert.equal(plan.executable, false);
+  assert.equal(plan.executable, true);
+  assert.equal(plan.estimateFitsBudget, true);
 });
 
 test("does not claim savings when source cannot provide selected ranges", () => {
@@ -26,10 +27,10 @@ test("does not claim savings when source cannot provide selected ranges", () => 
   });
   assert.equal(plan.strategy, "proxy-analysis-await-source-capability");
   assert.match(plan.estimatedSavings, /Not measurable/);
-  assert.equal(plan.executionBlocker.includes("adapter"), true);
+  assert.equal(plan.executable, false);
 });
 
-test("uses the 500 MB default budget and clamps padded ranges to duration", () => {
+test("uses 500 MB default and clamps padded ranges to duration", () => {
   const plan = buildSelectiveRenditionPlan({
     durationSeconds: 30,
     candidates: [{ id: "last", start: 28, end: 30 }]
@@ -45,4 +46,38 @@ test("rejects invalid duration and candidate timestamps", () => {
     durationSeconds: 100,
     candidates: [{ start: -1, end: 10 }]
   }), TypeError);
+});
+
+test("respects a small byte budget and prioritizes stronger moments", () => {
+  const plan = buildSelectiveRenditionPlan({
+    durationSeconds: 3600,
+    maxSourceBytes: 2_000_000,
+    reserveBytes: 100_000,
+    proxyBitrateBps: 10_000,
+    sourceBitrateBps: 1_000_000,
+    contextPadSeconds: 0,
+    candidates: [
+      { id: "long-low", start: 10, end: 300, editorialScore: 20 },
+      { id: "short-high", start: 600, end: 605, editorialScore: 99 }
+    ],
+    sourceSupportsRangedRenditions: true
+  });
+  assert.deepEqual(plan.selectedSourceRanges.map(r => r.candidateIds), [["short-high"]]);
+  assert.equal(plan.estimateFitsBudget, true);
+  assert.ok(plan.estimatedTotalBytes <= plan.budgetBytes);
+});
+
+test("reports no selected range when even the shortest candidate exceeds budget", () => {
+  const plan = buildSelectiveRenditionPlan({
+    durationSeconds: 3600,
+    maxSourceBytes: 100_000,
+    reserveBytes: 50_000,
+    proxyBitrateBps: 100,
+    sourceBitrateBps: 10_000_000,
+    contextPadSeconds: 0,
+    candidates: [{ start: 10, end: 100, editorialScore: 99 }],
+    sourceSupportsRangedRenditions: true
+  });
+  assert.equal(plan.selectedSourceRanges.length, 0);
+  assert.equal(plan.executable, false);
 });

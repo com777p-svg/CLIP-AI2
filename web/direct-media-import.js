@@ -2,9 +2,9 @@ const VIDEO_EXTENSIONS = new Set(["mp4", "webm", "mov", "m4v", "ogv", "ogg", "av
 export const MAX_DIRECT_IMPORT_BYTES = 500 * 1024 * 1024;
 
 function isPrivateOrLocalHost(hostname) {
-  const host = hostname.toLowerCase().replace(/^\\[|\\]$/g, "").replace(/\\.$/, "");
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return true;
-  if (/^\\d{1,3}(\\.\\d{1,3}){3}$/.test(host)) {
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
     const parts = host.split(".").map(Number);
     if (parts.some(part => part > 255)) return true;
     return parts[0] === 0 || parts[0] === 10 || parts[0] === 127 || parts[0] >= 224 ||
@@ -70,6 +70,6 @@ export async function fetchDirectMediaFile(value, { fetchImpl = fetch, maxBytes 
   const rawName = new URL(response.url || url.href).pathname.split("/").pop() || "video.mp4";
   let decodedName = rawName;
   try { decodedName = decodeURIComponent(rawName); } catch { /* Keep the encoded filename if malformed. */ }
-  const name = decodedName.replace(/[^\\p{L}\\p{N}._-]+/gu, "_");
+  const name = decodedName.replace(/[^\p{L}\p{N}._-]+/gu, "_");
   return new File([blob], name, { type: type.startsWith("video/") ? type : "video/mp4", lastModified: Date.now() });
 }

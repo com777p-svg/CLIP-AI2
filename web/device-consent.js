@@ -1,7 +1,4 @@
 const STORAGE_KEY = "clipai-device-consent-v1";
-const POINTS_KEY = "clipai-points-v1";
-const OPT_IN_BONUS_KEY = "clipai-optin-bonus-v1";
-const OPT_IN_BONUS = 100;
 
 const gate = document.getElementById("deviceConsentGate");
 const optIn = document.getElementById("consentOptIn");
@@ -18,25 +15,7 @@ function readChoice() {
 }
 
 function saveChoice(choice) {
-  let receivedBonus = false;
-
-  if (
-    choice === "opt-in-pending-task-confirmation" &&
-    localStorage.getItem(OPT_IN_BONUS_KEY) !== "awarded"
-  ) {
-    const currentPoints = Number(localStorage.getItem(POINTS_KEY) || 0);
-    const nextPoints = currentPoints + OPT_IN_BONUS;
-
-    localStorage.setItem(POINTS_KEY, String(nextPoints));
-    localStorage.setItem(OPT_IN_BONUS_KEY, "awarded");
-    receivedBonus = true;
-
-    window.dispatchEvent(
-      new CustomEvent("clipai:points-updated", {
-        detail: { points: nextPoints, bonus: OPT_IN_BONUS }
-      })
-    );
-  }
+  // Consent alone never earns coins. Rewards require a verified completed task.
 
   localStorage.setItem(
     STORAGE_KEY,
@@ -59,15 +38,6 @@ function saveChoice(choice) {
     })
   );
 
-  if (receivedBonus) {
-    window.dispatchEvent(
-      new CustomEvent("clipai:toast", {
-        detail: {
-          message: "حصلت على 100 نقطة ترحيبية تجريبية. لم تبدأ أي مشاركة فعلية."
-        }
-      })
-    );
-  }
 }
 
 function openGate() {

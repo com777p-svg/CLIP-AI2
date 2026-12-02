@@ -93,3 +93,19 @@ The manual professional multi-track editor is a separate later stage and must no
 - The current browser app still does not connect a real semantic AI worker, translation service, production queue, distributed worker fleet, or end-to-end automatic rendering workflow.
 
 Do not advertise any of those planned services as operational until implemented and tested end to end.
+
+
+## Free access, blue coins, and subscription policy
+
+The intended free tier is limited to one exported video of at most 15 seconds, with automatic basic editing and a visible CLIP AI watermark. A real ad must be served by an approved ad provider before export; a placeholder, timer, or fake "watched" event must never count as an ad view.
+
+Blue coins are an in-app reward balance. Merely opting in to possible device participation does not earn coins. Coins are awarded only after a user separately approves a specific task, the task actually runs within the disclosed resource/time limits, and a trusted service verifies successful completion. The current browser-only consent preference is not a task scheduler or proof of completed work.
+
+The product intends to let users redeem coins to remove both the watermark and ad requirement. The redemption price is intentionally unset pending product-owner approval. Subscription status, coin balances, export quotas, ad completion, and reward grants must be enforced server-side before production; localStorage is only a prototype and can be edited by users.
+
+Current status:
+- Free-export policy helper limits a non-subscriber to one selected clip and 15 seconds.
+- Browser export adds a CLIP AI watermark to that free export.
+- Ad provider integration is not connected; the app explicitly discloses this and does not pretend an ad played.
+- Device opt-in no longer grants coins by itself.
+- Verified task execution, secure wallet, subscription billing, ad completion callbacks, and coin redemption are not implemented.

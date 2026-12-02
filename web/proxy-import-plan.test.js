@@ -43,6 +43,6 @@ test("rejects invalid duration and candidate timestamps", () => {
   assert.throws(() => buildSelectiveRenditionPlan({ durationSeconds: -1, candidates: [] }), TypeError);
   assert.throws(() => buildSelectiveRenditionPlan({
     durationSeconds: 100,
-    candidates: [{ start: 20, end: 10 }]
+    candidates: [{ start: -1, end: 10 }]
   }), TypeError);
 });

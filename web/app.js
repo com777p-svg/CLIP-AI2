@@ -5,10 +5,11 @@ import { transcribeLocalVideo } from './local-transcription.js';
 import { partitionMediaFiles } from './media-import.js';
 import { isDirectMediaUrl, fetchDirectMediaFile } from './direct-media-import.js';
 import { suggestTranscriptMoments } from './transcript-moment-scan.js';
+import { buildDraftClipRanges } from './draft-clip-selection.js';
 
 
 const $ = (id) => document.getElementById(id);
-const state = { clips: [], selected: null, ffmpeg: null, exporting: false, projectName: 'مشروعي الجديد', pendingProject: null, musicFile: null, musicUrl: null, ffmpegLogs: [] };
+const state = { clips: [], selected: null, ffmpeg: null, exporting: false, projectName: 'مشروعي الجديد', pendingProject: null, musicFile: null, musicUrl: null, ffmpegLogs: [], transcriptSuggestions: [], transcriptSourceClipId: null };
 const input = $('fileInput'), video = $('videoPreview'), empty = $('emptyState');
 window.addEventListener('clipai:toast', event => toast(event.detail?.message || ''));
 window.addEventListener('clipai:points-updated', event => { const el = $('pointsBalance'); if (el) el.textContent = String(event.detail?.points ?? 0) + ' نقطة'; });
@@ -91,12 +92,27 @@ async function transcribeSelectedVideo(){
   output.textContent=result.segments.map(s=>'['+fmt(s.start)+'–'+fmt(s.end)+'] '+s.text).join('\n');
   output.hidden=false;
   const suggestions=suggestTranscriptMoments(result.segments);
+  state.transcriptSuggestions=suggestions.suggestions||[];state.transcriptSourceClipId=clip.id;
+  const draftButton=$('createDraftClipsBtn');if(draftButton)draftButton.disabled=state.transcriptSuggestions.length===0;
   const suggestionBox=$('transcriptSuggestions');
   if(suggestionBox){suggestionBox.replaceChildren();if(!suggestions.suggestions.length){suggestionBox.textContent='لم تظهر اقتراحات واضحة من النص لهذه المرة.';}else{const heading=document.createElement('b');heading.textContent='مقترحات أولية من التفريغ (ليست تحليلًا دلاليًا)';suggestionBox.append(heading);suggestions.suggestions.forEach(item=>{const row=document.createElement('div');row.className='transcript-suggestion';row.textContent=fmt(item.start)+' – '+fmt(item.end)+' · درجة الكلمات/التوقيت '+item.heuristicScore+'/100 · '+item.text;suggestionBox.append(row)});const note=document.createElement('small');note.textContent=suggestions.note;suggestionBox.append(note)}}
   status.textContent='اكتمل التفريغ المحلي. اللغة المقدّرة من شكل النص: '+(result.languageHint==='ar'?'العربية':result.languageHint==='en'?'الإنجليزية':'غير محددة')+'؛ راجع النص قبل استخدامه كترجمة مكتوبة.';
   toast('اكتمل تفريغ الكلام من الفيديو');
  }catch(error){status.textContent=error.message||'تعذر تفريغ الصوت على هذا الجهاز.';toast('تعذر التفريغ المحلي')}
  finally{button.disabled=!selected()?.file;button.textContent='إعادة تفريغ الكلام'}
+}
+
+function createDraftClipsFromSuggestions(){
+ const source=state.clips.find(item=>item.id===state.transcriptSourceClipId);
+ if(!source?.file||!state.transcriptSuggestions.length){toast('فرّغ الكلام أولاً للحصول على اقتراحات');return}
+ let ranges;
+ try{ranges=buildDraftClipRanges(state.transcriptSuggestions,source.duration,{maxClips:5,minHeuristicScore:45})}catch(error){toast(error.message||'تعذر تجهيز المقاطع');return}
+ if(!ranges.length){toast('لم توجد اقتراحات كافية لإنشاء مقاطع أولية');return}
+ const created=ranges.map(range=>({id:uid(),file:source.file,url:URL.createObjectURL(source.file),name:source.name+' — اقتراح '+String(range.draftIndex).padStart(2,'0'),start:range.start,end:range.end,duration:source.duration,heuristicScore:range.heuristicScore,excerpt:range.excerpt}));
+ state.clips.push(...created);
+ state.selected=created[0].id;
+ render();selectClip(state.selected);
+ toast('أُنشئت '+created.length+' مقاطع أولية. راجعها وعدّل القص قبل التصدير.');
 }
 
 async function checkLocalDevice(){
@@ -186,5 +202,6 @@ try{const recovered=JSON.parse(localStorage.getItem('clipai-project-meta')||'nul
 $('checkDeviceBtn')?.addEventListener('click',checkLocalDevice);
 $('scanScenesBtn')?.addEventListener('click',scanSelectedScenes);
 $('transcribeBtn')?.addEventListener('click',transcribeSelectedVideo);
+$('createDraftClipsBtn')?.addEventListener('click',createDraftClipsFromSuggestions);
 checkLocalDevice();
 render();

@@ -67,16 +67,18 @@ export const handler = async (event) => {
   }
 
   const platform = PLATFORM_HOSTS.find(item => matchesHost(host, item.hosts));
-  if (!platform) {
-    return json(422, { ok: false, error: "هذا الموقع غير موجود حاليًا في قائمة المنصات المعروفة. لم يفتح الخادم الرابط ولم يتصل به." });
-  }
+  // Accept any syntactically valid public HTTPS URL. Unknown hosts are not rejected
+  // merely because they are absent from the known-platform list. This is URL intake,
+  // not proof that the source offers a downloadable media file.
+  const sourceName = platform?.name || "مصدر ويب غير مصنف";
 
-  // Security by design: this endpoint parses and classifies the URL only.
-  // It never fetches the submitted URL, follows redirects, executes content, or downloads remote files.
+  // This endpoint intentionally does not fetch arbitrary URLs. A separate importer
+  // must use an approved provider/API or a user-authorized direct media source.
   return json(200, {
     ok: true,
-    platform: platform.name,
-    message: "الرابط آمن من ناحية الصيغة والنطاق المعروف: " + platform.name +
-      ". لم يتم تنزيل الفيديو بعد؛ نحتاج ربط واجهة الاستيراد الرسمية/المصرح بها لهذه المنصة قبل إدخاله للمحرر."
+    platform: sourceName,
+    recognizedPlatform: Boolean(platform),
+    importStatus: "pending_integration",
+    message: "تم قبول الرابط مبدئيًا من " + sourceName + ". الخطوة التالية هي تحديد طريقة الاستيراد المدعومة لهذا المصدر؛ لم يبدأ تنزيل الفيديو بعد."
   });
 };

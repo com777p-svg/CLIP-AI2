@@ -26,20 +26,22 @@ export function createResourcePlan({
   const usable = Math.max(0, available - reserve);
   const maxTask = Math.max(1, Number(policy.maxSingleTaskRamMb) || 1);
   const serverCanRun = requested <= maxTask && requested <= usable;
-  const deviceCanRun = userDeviceOptIn && Number.isFinite(Number(userDeviceRamMb)) &&
-    Number(userDeviceRamMb) - reserve >= requested;
+  const deviceUsable = userDeviceOptIn && Number.isFinite(Number(userDeviceRamMb))
+    ? Math.max(0, Number(userDeviceRamMb) - reserve)
+    : 0;
+  const deviceCanRun = userDeviceOptIn && deviceUsable >= requested;
 
   let executionTarget = "defer-or-reduce";
-  let reason = "Not enough safe RAM is available for this task.";
+  let reason = "Not enough safe RAM is available for this task or even a smaller chunk.";
   if (serverCanRun) {
     executionTarget = "server-worker";
     reason = "Task fits the server's safe per-task RAM budget.";
   } else if (deviceCanRun) {
     executionTarget = "user-device-opt-in";
     reason = "Task may run on the user's device after explicit consent.";
-  } else if (requested > maxTask) {
+  } else if (requested > maxTask && (usable > 0 || deviceUsable > 0)) {
     executionTarget = "split-task";
-    reason = "Task exceeds the per-worker memory ceiling and must be split or use a smaller model.";
+    reason = "The full task exceeds the per-worker memory ceiling; split it into smaller chunks that fit measured safe RAM.";
   }
 
   return {

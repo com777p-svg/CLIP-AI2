@@ -46,7 +46,7 @@ export function buildSelectiveRenditionPlan({
       end: Math.min(duration, end + pad),
       score: Number.isFinite(Number(candidate.editorialScore)) ? Number(candidate.editorialScore) : null
     };
-  }).filter(Boolean).sort((a, b) => a.start - b.start).slice(0, limit);
+  }).filter(Boolean).sort((a, b) => (b.score ?? -1) - (a.score ?? -1)).slice(0, limit).sort((a, b) => a.start - b.start);
 
   const merged = [];
   for (const range of valid) {

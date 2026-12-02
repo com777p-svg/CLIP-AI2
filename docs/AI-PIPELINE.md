@@ -47,3 +47,12 @@ web/ai-pipeline.js contains deterministic utilities for normalizing one transcri
 - This prototype uses simple text cues, sentence punctuation, transcript length and segment duration. Its score is a heuristic, not an AI semantic rating, video understanding, or a prediction of reach.
 - Suggestions avoid nearby overlapping ranges and can be reviewed by the user. They do not automatically cut or export video.
 - Automated tests cover timestamp validation, cue suggestions and overlap filtering. The next real AI step remains integrating a semantic model that evaluates context, story completeness, emotion and audio/visual quality.
+
+
+## URL import product requirement
+- Users must be able to paste public HTTPS links from YouTube, TikTok, Instagram, Facebook, Twitch, Vimeo, X, Reddit, and other sources without the UI rejecting a valid link solely because its domain is not on a hard-coded allowlist.
+- URL intake and media import are separate stages. Intake validates URL syntax and rejects local/private network targets; it must not imply that a video was downloaded.
+- The importer should select a supported route per source: official platform API/OAuth where available, an authorized provider integration, an embeddable preview where appropriate, or a direct public media URL supplied by the user and permitted by its host.
+- If a source requires login, owner authorization, or a platform-specific permission, explain that requirement and offer the supported authorization route. Do not attempt to bypass DRM, private-account restrictions, login walls, or platform access controls.
+- Keep local file import as a fallback, not the only supported input method. Show clear per-source status: link accepted, authorization needed, import in progress, imported, or unsupported with an actionable reason.
+- Do not silently turn a pasted page URL into an imported video. The user must see whether the actual media has become available in the editor.

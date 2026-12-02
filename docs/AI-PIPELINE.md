@@ -56,3 +56,10 @@ web/ai-pipeline.js contains deterministic utilities for normalizing one transcri
 - If a source requires login, owner authorization, or a platform-specific permission, explain that requirement and offer the supported authorization route. Do not attempt to bypass DRM, private-account restrictions, login walls, or platform access controls.
 - Keep local file import as a fallback, not the only supported input method. Show clear per-source status: link accepted, authorization needed, import in progress, imported, or unsupported with an actionable reason.
 - Do not silently turn a pasted page URL into an imported video. The user must see whether the actual media has become available in the editor.
+
+
+## Low-resolution proxy and selective export (planning foundation)
+- CLIP AI is designed to analyze a lightweight 144p proxy, retain candidate timestamps, and retrieve only selected source ranges at 720p or the best authorized rendition available.
+- Upscaling a 144p proxy does not restore lost detail; it must not be presented as native 720p.
+- The current `web/proxy-import-plan.js` only builds a deterministic plan and merges overlapping candidate ranges. It does not download proxies, retrieve source segments, transcode media or enforce a cumulative 500 MB quota.
+- A real source adapter and media worker are still required. See [LOW-RES-PROXY-PIPELINE.md](./LOW-RES-PROXY-PIPELINE.md).

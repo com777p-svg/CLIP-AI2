@@ -34,10 +34,22 @@ async function inspectVideoUrl(){
    urlImportStatus.textContent='تم استيراد ملف الفيديو إلى الخط الزمني بنجاح. يمكنك الآن معاينته وتحريره.';
    return;
   }
-  const response=await fetch('/.netlify/functions/inspect-video-url',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:raw})});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok||!data.ok)throw new Error(data.error||'تعذر التحقق من الرابط');
-  urlImportStatus.textContent=data.message;
+  let data;
+  try {
+   const response=await fetch('/.netlify/functions/inspect-video-url',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:raw})});
+   data=await response.json().catch(()=>({}));
+   if(!response.ok||!data.ok)throw new Error(data.error||'تعذر التحقق من الرابط');
+   urlImportStatus.textContent=data.message;
+  }catch(error){
+   if(error instanceof TypeError){
+    let parsed;
+    try{parsed=new URL(raw)}catch{throw new Error('صيغة الرابط غير صحيحة.')}
+    if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.port||!parsed.hostname.includes('.'))throw new Error('نقبل روابط HTTPS العامة فقط.');
+    urlImportStatus.textContent='تم قبول صيغة الرابط مبدئيًا ('+parsed.hostname+'). خدمة فحص المنصات غير متاحة في هذا النشر، ولم يتم تنزيل الفيديو. جرّب رابط ملف فيديو مباشرًا أو استخدم نشر Netlify بعد تفعيل خدمة الفحص.';
+    return;
+   }
+   throw error;
+  }
  }catch(error){
   urlImportStatus.textContent=error.message||'تعذر الاتصال بخدمة فحص الروابط. أعد المحاولة بعد نشر تحديث الموقع.';
  }finally{inspectUrlBtn.disabled=false}

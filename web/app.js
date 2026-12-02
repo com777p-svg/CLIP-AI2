@@ -27,16 +27,16 @@ async function inspectVideoUrl(){
  if(!raw){urlImportStatus.textContent='ألصق رابطًا أولاً.';return}
  inspectUrlBtn.disabled=true;urlImportStatus.textContent='جارٍ فحص الرابط...';
  try{
-  const response=await fetch('/.netlify/functions/inspect-video-url',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:raw})});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok||!data.ok)throw new Error(data.error||'تعذر التحقق من الرابط');
   if (isDirectMediaUrl(raw)) {
-   urlImportStatus.textContent='تم قبول الرابط. جارٍ محاولة جلب ملف الفيديو مباشرة من المصدر...';
+   urlImportStatus.textContent='تم التعرف على رابط ملف فيديو مباشر. جارٍ جلبه من المصدر...';
    const file=await fetchDirectMediaFile(raw);
    addFiles([file]);
    urlImportStatus.textContent='تم استيراد ملف الفيديو إلى الخط الزمني بنجاح. يمكنك الآن معاينته وتحريره.';
    return;
   }
+  const response=await fetch('/.netlify/functions/inspect-video-url',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:raw})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.ok)throw new Error(data.error||'تعذر التحقق من الرابط');
   urlImportStatus.textContent=data.message;
  }catch(error){
   urlImportStatus.textContent=error.message||'تعذر الاتصال بخدمة فحص الروابط. أعد المحاولة بعد نشر تحديث الموقع.';

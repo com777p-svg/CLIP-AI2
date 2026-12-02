@@ -26,8 +26,9 @@ Not every platform supports arbitrary time-range retrieval or 144p proxy streams
 
 ## Current code status
 
-- `web/proxy-import-plan.js` builds a deterministic plan for 144p analysis and selected higher-quality time ranges, including context padding and merging overlapping ranges.
-- `web/proxy-import-plan.test.js` tests planning and safety boundaries.
+- `web/proxy-import-plan.js` builds a deterministic plan for 144p analysis and selected higher-quality time ranges, including context padding, merging overlapping ranges, estimated proxy/source bytes, a reserve, and score-prioritized selection within the estimated budget.
+- `web/proxy-import-plan.test.js` tests planning, safety boundaries, and estimated budget selection.
+- The planner's bitrate-based byte totals are estimates only. A future worker must count actual transferred/stored bytes and stop before exceeding the hard quota; this code does not yet enforce a real 500 MB cap.
 - This is planning logic only. It does **not** yet create the proxy, retrieve platform media, transcode clips or enforce a cumulative 500 MB job quota.
 - The existing direct URL importer still downloads a single direct video file up to 500 MB. It does not yet use this two-stage pipeline.
 - The next implementation milestone is a real authorized source adapter plus a media worker that can report available renditions and perform proxy/segment processing. Until then, UI must not label a link as imported or claim that the 144p→720p workflow is active.

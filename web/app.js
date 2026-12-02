@@ -3,6 +3,7 @@ import { detectLocalComputeCapabilities, classifyLocalCompute } from './local-co
 import { scanLocalVideoScenes } from './local-scene-scan.js';
 import { transcribeLocalVideo } from './local-transcription.js';
 import { partitionMediaFiles } from './media-import.js';
+import { isDirectMediaUrl, fetchDirectMediaFile } from './direct-media-import.js';
 import { suggestTranscriptMoments } from './transcript-moment-scan.js';
 
 
@@ -29,6 +30,13 @@ async function inspectVideoUrl(){
   const response=await fetch('/.netlify/functions/inspect-video-url',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:raw})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok||!data.ok)throw new Error(data.error||'تعذر التحقق من الرابط');
+  if (isDirectMediaUrl(raw)) {
+   urlImportStatus.textContent='تم قبول الرابط. جارٍ محاولة جلب ملف الفيديو مباشرة من المصدر...';
+   const file=await fetchDirectMediaFile(raw);
+   addFiles([file]);
+   urlImportStatus.textContent='تم استيراد ملف الفيديو إلى الخط الزمني بنجاح. يمكنك الآن معاينته وتحريره.';
+   return;
+  }
   urlImportStatus.textContent=data.message;
  }catch(error){
   urlImportStatus.textContent=error.message||'تعذر الاتصال بخدمة فحص الروابط. أعد المحاولة بعد نشر تحديث الموقع.';

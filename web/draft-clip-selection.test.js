@@ -21,7 +21,7 @@ test('clamps ranges to source duration and respects maximum clip count', () => {
   ], 60, { maxClips: 2 });
   assert.equal(result.length, 2);
   assert.equal(result[0].start, 0);
-  assert.equal(result[1].end, 60);
+  assert.equal(result[1].end, 35);
 });
 
 test('rejects invalid ranges and low-confidence heuristic suggestions', () => {

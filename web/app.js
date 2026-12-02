@@ -44,7 +44,11 @@ async function inspectVideoUrl(){
    if(error instanceof TypeError){
     let parsed;
     try{parsed=new URL(raw)}catch{throw new Error('صيغة الرابط غير صحيحة.')}
-    if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.port||!parsed.hostname.includes('.'))throw new Error('نقبل روابط HTTPS العامة فقط.');
+    const host=parsed.hostname.toLowerCase().replace(/\\.$/,'');
+    const octets=host.split('.').map(Number);
+    const ipv4=/^\\d{1,3}(\\.\\d{1,3}){3}$/.test(host);
+    const privateIp=ipv4&&(octets.some(n=>n>255)||octets[0]===0||octets[0]===10||octets[0]===127||octets[0]>=224||(octets[0]===169&&octets[1]===254)||(octets[0]===172&&octets[1]>=16&&octets[1]<=31)||(octets[0]===192&&octets[1]===168));
+    if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.port||!host.includes('.')||host==='localhost'||host.endsWith('.localhost')||host.endsWith('.local')||host.endsWith('.internal')||privateIp||host.includes(':'))throw new Error('نقبل روابط HTTPS العامة فقط.');
     urlImportStatus.textContent='تم قبول صيغة الرابط مبدئيًا ('+parsed.hostname+'). خدمة فحص المنصات غير متاحة في هذا النشر، ولم يتم تنزيل الفيديو. جرّب رابط ملف فيديو مباشرًا أو استخدم نشر Netlify بعد تفعيل خدمة الفحص.';
     return;
    }

@@ -34,3 +34,19 @@ The media-byte budget and RAM budget are separate controls. A 500 MB download li
 - `web/resource-budget.js` provides deterministic planning helpers for memory-aware placement and chunk boundaries.
 - `web/resource-budget.test.js` covers those helpers.
 - These are planning utilities only. There is not yet a durable queue, distributed worker fleet, real-time RAM telemetry, object storage, or remote execution protocol. Do not present this architecture as deployed until those components are implemented and tested.
+
+
+## Product decision (accepted)
+The target architecture is hybrid:
+- Server workers handle orchestration, authorized imports, shared queueing, and jobs that need reliable compute.
+- The user's device may handle eligible lightweight or local tasks only after clear opt-in; consent is visible and revocable.
+- The scheduler selects the placement based on measured resource availability, task memory estimates, job priority, and connectivity.
+- The 144p proxy / selected source-range workflow is retained to avoid spending high-quality media bandwidth on footage that will not be used.
+
+## Non-negotiable safeguards
+- No hidden background processing, mining, or unrelated work on user devices.
+- No task starts on a user's device without per-task permission and a clear stop control.
+- No silent paid API usage or provider switching.
+- Apply per-job media-byte limits independently from RAM limits.
+- Workers must use bounded queues, bounded concurrency, timeouts, cancellation, cleanup, and actual memory/byte telemetry.
+- Device contribution is not assumed to be available; the job must remain functional through server/local-file paths where possible.

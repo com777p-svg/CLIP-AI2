@@ -20,6 +20,10 @@ test("rejects HTML responses and enforces the streaming size limit", async () =>
 });
 
 test("rejects redirects to local or non-HTTPS destinations", async () => {
-  const redirectFetch = async () => new Response(new Blob(["video"]), { headers: { "content-type": "video/mp4" }), url: "https://127.0.0.1/video.mp4" });
+  const redirectFetch = async () => {
+    const response = new Response(new Blob(["video"]), { headers: { "content-type": "video/mp4" } });
+    Object.defineProperty(response, "url", { value: "https://127.0.0.1/video.mp4" });
+    return response;
+  };
   await assert.rejects(fetchDirectMediaFile("https://cdn.example/video.mp4", { fetchImpl: redirectFetch }), /توجيه الرابط/);
 });

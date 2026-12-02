@@ -39,7 +39,7 @@ export function createResourcePlan({
   } else if (deviceCanRun) {
     executionTarget = "user-device-opt-in";
     reason = "Task may run on the user's device after explicit consent.";
-  } else if (requested > maxTask && (usable > 0 || deviceUsable > 0)) {
+  } else if (requested > maxTask && usable > 0) {
     executionTarget = "split-task";
     reason = "The full task exceeds the per-worker memory ceiling; split it into smaller chunks that fit measured safe RAM.";
   }

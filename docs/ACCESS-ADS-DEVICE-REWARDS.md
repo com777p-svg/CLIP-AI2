@@ -1,0 +1,87 @@
+# CLIP AI Access, Ads, and Device Rewards Backend Contract
+
+Status: implementation contract only. No ad network, subscription provider, distributed worker queue, or trusted coin ledger is connected by this document.
+
+## Product rules
+
+- Free tier: one exported video per account/project entitlement, maximum 15 seconds, automatic edit, CLIP AI watermark, and one completed eligible ad view before export.
+- Subscriber tier: remove the free-tier export cap, watermark, and ad gate according to the purchased plan.
+- Blue coins: may redeem the watermark + ad removal for an export only after the product owner approves a price. The price is intentionally unset.
+- Device contribution: optional, off by default, and never required to use the editor. Opting in only permits the app to offer a specific task. Every task needs a separate confirmation showing purpose, estimated duration, data transferred, battery/network impact, and reward.
+- No coins for opting in, opening the app, or merely accepting a task. Credit only after a trusted server verifies a completed task.
+- Coins are in-app points, not cash, not transferable, and not withdrawable unless a separately reviewed product/legal decision changes that policy.
+
+## Trust boundaries
+
+The browser is untrusted. Never accept a client-supplied subscriber flag, ad-completed flag, task-completed flag, coin balance, reward amount, or redemption result as authority.
+
+The server must own account identity and subscription entitlements; ad-network server-side verification callbacks; the coin ledger and idempotency keys; task assignment, leases, validation, and reward settlement; and export authorization tokens.
+
+The browser may display cached balances, but must not mint coins or unlock paid exports locally. Local storage is not a wallet.
+
+## Proposed API
+
+All endpoints require HTTPS. Account endpoints require an authenticated session and CSRF protection where cookie sessions are used.
+
+### GET /api/v1/access
+
+Returns the current server-authoritative entitlement, including tier, free exports remaining, 15-second cap, watermark/ad requirements, coin balance, and redemption cost (null until approved). Missing, expired, or unverifiable responses must be treated as locked, not premium.
+
+### POST /api/v1/ads/session
+
+Creates a short-lived ad session for a specific export intent. Response includes an opaque session ID, provider configuration, expiry, and a server-generated nonce. The client does not decide that the ad was completed.
+
+### POST /api/v1/ads/verify
+
+Server-to-server only: accept the ad provider's signed callback / server-side verification payload. Validate signature, app placement, session nonce, account binding, expiry, and replay protection. A browser callback alone is never proof of a completed view.
+
+### POST /api/v1/exports/authorize
+
+Request includes selected clip metadata and either an ad session ID, a subscriber entitlement, or a coin redemption request. Server checks the one-video/15-second free rule, remaining quota, ad verification, and wallet balance. It returns a short-lived, single-use export authorization describing watermark and ad requirements. Do not send private source video to this endpoint.
+
+### POST /api/v1/device/tasks/offer
+
+Returns a task offer only if the user previously opted in and the device passes capability checks. Offer includes task ID and expiry; exact purpose and input/output byte estimates; maximum CPU/GPU time, memory, battery/network limits; whether any media leaves the device (default: no raw personal media); reward amount and validation criteria; and a task-specific consent nonce.
+
+No task starts from this response alone.
+
+### POST /api/v1/device/tasks/{taskId}/accept
+
+Requires a fresh explicit user action and the task-specific consent nonce. A task lease is short-lived and revocable. The client must stop on cancel, tab close, loss of power/network constraints, or lease expiry.
+
+### POST /api/v1/device/tasks/{taskId}/complete
+
+Submits task output and evidence. The server independently validates output, task version, lease, limits, and duplicate submissions. Completion is not equivalent to reward approval.
+
+### GET /api/v1/wallet
+
+Returns the server ledger balance and recent entries. Each ledger entry has a unique transaction ID and immutable reason.
+
+### POST /api/v1/wallet/redeem
+
+Uses an idempotency key and server-configured redemption cost. The server atomically debits coins and issues a single-use export entitlement. Reject if the cost is unset, the balance is insufficient, or the request is replayed.
+
+## Required abuse and privacy controls
+
+- Use server-side idempotency for ad callbacks, task completion, coin credits, and redemption.
+- Never expose provider secrets or signing keys in frontend bundles.
+- Use signed, short-lived task leases and export tokens.
+- Enforce rate limits, per-account/device quotas, anomaly detection, and audit logs.
+- Do not reward raw device uptime or unverified client-reported work.
+- Do not run hidden/background work, mine cryptocurrency, or process unrelated tasks.
+- Show a persistent contribution indicator and a one-tap stop control while a task runs.
+- Do not transfer original videos or personal data to another user's device. Use only explicitly licensed, minimized, non-sensitive task payloads unless a separate informed consent and security review approves otherwise.
+- Keep consent revocable; refusal must not block ordinary local editing.
+- Provide a clear privacy notice, retention period, deletion route, and contact route before enabling distributed processing.
+- Complete a legal, platform-policy, security, and age-appropriate review before enabling ads, subscriptions, or device rewards for public users.
+
+## Release gates
+
+1. Choose an ad provider and implement server-side verification.
+2. Implement authentication and subscription webhook verification.
+3. Implement the server wallet and transactional redemption.
+4. Implement a real task queue, worker validation, and reward settlement.
+5. Add integration tests for replay, forged client events, expired tokens, duplicate tasks, and concurrent redemption.
+6. Only then enable the related controls in the public UI.
+
+Until these gates pass, the app must continue to disclose that these services are not connected. Do not simulate an ad view, subscription, distributed task, or coin award.

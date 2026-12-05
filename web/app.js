@@ -13,16 +13,7 @@ const $ = (id) => document.getElementById(id);
 const state = { clips: [], selected: null, ffmpeg: null, exporting: false, projectName: 'مشروعي الجديد', pendingProject: null, musicFile: null, musicUrl: null, ffmpegLogs: [], transcriptSuggestions: [], transcriptSourceClipId: null };
 const input = $('fileInput'), video = $('videoPreview'), empty = $('emptyState');
 window.addEventListener('clipai:toast', event => toast(event.detail?.message || ''));
-window.addEventListener('clipai:points-updated', event => { const el = $('pointsBalance'); if (el) el.textContent = String(event.detail?.points ?? 0) + ' كوينز زرقاء'; const coinLabel = $('creatorCoinBalance'); if (coinLabel) coinLabel.textContent = String(event.detail?.points ?? 0); });
-const savedPoints = (() => {
-  try {
-    const stored = Number.parseInt(localStorage.getItem('clipai-points-v1') ?? '0', 10);
-    return Number.isFinite(stored) && stored > 0 ? stored : 0;
-  } catch {
-    return 0;
-  }
-})();
-const pointsBalance = $('pointsBalance'); if (pointsBalance) pointsBalance.textContent = savedPoints + ' كوينز زرقاء';
+const pointsBalance = $('pointsBalance'); if (pointsBalance) pointsBalance.textContent = '0 كوينز زرقاء';
 const creatorCoinBalance = $('creatorCoinBalance'); if (creatorCoinBalance) creatorCoinBalance.textContent = String(getCoinBalance());
 const urlInput = $('videoUrlInput'), inspectUrlBtn = $('inspectUrlBtn'), urlImportStatus = $('urlImportStatus');
 async function inspectVideoUrl(){

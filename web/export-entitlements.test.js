@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FREE_EXPORT_MAX_SECONDS, WATERMARK_AD_REDEMPTION_COST, getFreeExportPlan } from './export-entitlements.js';
+import { FREE_EXPORT_MAX_SECONDS, WATERMARK_AD_REDEMPTION_COST, getFreeExportPlan, getCoinBalance } from './export-entitlements.js';
 
 const clips = [
   { id: 'a', start: 4, end: 44, duration: 60 },
@@ -38,4 +38,9 @@ test('subscriber plan is not subject to free watermark or duration cap', () => {
 
 test('coin redemption remains undefined until pricing is approved', () => {
   assert.equal(WATERMARK_AD_REDEMPTION_COST, null);
+});
+
+test('coin balance is never trusted from browser storage before server wallet integration', () => {
+  const fakeStorage = { getItem: () => '999999' };
+  assert.equal(getCoinBalance(fakeStorage), 0);
 });

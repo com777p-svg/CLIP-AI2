@@ -5,8 +5,11 @@ Status: implementation contract only. No ad network, subscription provider, dist
 ## Product rules
 
 - Free tier: one exported video per account/project entitlement, maximum 15 seconds, automatic edit, CLIP AI watermark, and one completed eligible ad view before export.
-- Subscriber tier: remove the free-tier export cap, watermark, and ad gate according to the purchased plan.
-- Blue coins: may redeem the watermark + ad removal for an export only after the product owner approves a price. The price is intentionally unset.
+- Subscriber tier: monthly subscribers receive unlimited yellow creation coins while the subscription is active, plus 200 blue coins per day.
+- Yellow coins: creation currency only. Each creation operation spends yellow coins to produce one automatically edited clip, maximum 10–15 seconds, with an animated CLIP AI watermark. Yellow coins are not used to remove watermarks. The monthly subscriber's yellow creation allowance is unlimited while the subscription is active; the free-user yellow earning/allocation rule remains to be defined.
+- Blue coins: watermark-removal currency only. Redemption applies to one video at a time for users spending earned blue coins. The product owner's current example is 20 blue coins to remove the watermark from a 10-second video; the complete duration-based price table still needs approval. Blue coins do not create videos.
+- Monthly subscriber blue-coin allowance: credit 200 blue coins per subscription day to the server-side wallet. Unused daily credits accumulate without expiry while the account retains its earned balance; they are not reset or forfeited at the end of each day. Subscription expiry stops future daily grants but does not erase already credited blue coins.
+- Subscriber benefits and coin balances must be represented separately: unlimited yellow creation entitlement while active, and a cumulative blue-coin ledger. Do not treat either as a client-side flag or local-storage balance.
 - Device contribution: optional, off by default, and never required to use the editor. Opting in only permits the app to offer a specific task. Every task needs a separate confirmation showing purpose, estimated duration, data transferred, battery/network impact, and reward.
 - No coins for opting in, opening the app, or merely accepting a task. Credit only after a trusted server verifies a completed task.
 - Coins are in-app points, not cash, not transferable, and not withdrawable unless a separately reviewed product/legal decision changes that policy.
@@ -25,7 +28,9 @@ All endpoints require HTTPS. Account endpoints require an authenticated session 
 
 ### GET /api/v1/access
 
-Returns the current server-authoritative entitlement, including tier, free exports remaining, 15-second cap, watermark/ad requirements, coin balance, and redemption cost (null until approved). Missing, expired, or unverifiable responses must be treated as locked, not premium.
+Returns the current server-authoritative entitlement, including tier, free exports remaining, 15-second cap, watermark/ad requirements, separate yellow and blue balances, yellow creation entitlement (including unlimited while an active monthly subscription applies), blue-coin daily grant (200 for an active monthly subscription), cumulative blue balance, and the approved duration-based watermark redemption cost. Missing, expired, or unverifiable responses must be treated as locked, not premium.
+
+The server must credit the 200 daily blue coins idempotently for each eligible subscription day, including days when the user does not open the app. Credits accumulate; do not expire or reset unused balances at midnight. On subscription expiry, stop future daily credits but preserve the user's existing blue balance.
 
 ### POST /api/v1/ads/session
 

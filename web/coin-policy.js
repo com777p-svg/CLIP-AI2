@@ -15,8 +15,9 @@ export const YELLOW_CREATION_COST = null;
 export const CREATED_CLIP_MIN_SECONDS = 10;
 export const CREATED_CLIP_MAX_SECONDS = 15;
 
-// Pricing deliberately remains unset until the product owner approves a table.
-export const BLUE_COIN_WATERMARK_PRICES = null;
+// Approved proportional rate: 20 blue coins per 10 seconds (2 coins/second).
+export const BLUE_COIN_WATERMARK_COINS_PER_SECOND = 2;
+export const BLUE_COIN_WATERMARK_PRICES = Object.freeze({ coinsPerSecond: BLUE_COIN_WATERMARK_COINS_PER_SECOND });
 
 export function getCoinWalletShape({ yellow = 0, blue = 0 } = {}) {
   return {
@@ -70,19 +71,13 @@ export function buildDailyBlueGrant({ subscriptionId, eligibleDay, isActiveMonth
 }
 
 /**
- * Returns null while the owner-approved duration price table is not configured.
- * Never guess a cost or debit a wallet from an estimate.
+ * Approved proportional price: 20 blue coins per 10 seconds.
+ * Fractional coin totals round up to the next whole coin.
  */
 export function quoteBlueCoinWatermarkRemoval(durationSeconds) {
   const duration = Number(durationSeconds);
-  if (!Number.isFinite(duration) || duration <= 0 || !BLUE_COIN_WATERMARK_PRICES) return null;
-
-  const tier = Object.keys(BLUE_COIN_WATERMARK_PRICES)
-    .map(Number)
-    .sort((a, b) => a - b)
-    .find(maxSeconds => duration <= maxSeconds);
-
-  return tier === undefined ? null : BLUE_COIN_WATERMARK_PRICES[tier];
+  if (!Number.isFinite(duration) || duration <= 0) return null;
+  return Math.ceil(duration * BLUE_COIN_WATERMARK_COINS_PER_SECOND);
 }
 
 export function canCreateClip({ isActiveMonthlySubscriber = false } = {}) {

@@ -25,7 +25,7 @@ The function intentionally reports `configured: false` until these values exist.
 - Coin grants are not exposed through the public API. The SQL grant function is executable only by Supabase service_role.
 - Ledger idempotency keys prevent repeated transaction application.
 - Yellow balances can become negative only through server-side grant/reversal operations; blue balances cannot become negative.
-- The $7 subscription and daily 500 yellow / 200 blue benefit are represented as product policy, not active billing. No checkout, payment capture, daily grant scheduler, or subscription activation endpoint is enabled in this milestone.
+- The $7 subscription and daily 500 yellow / 200 blue benefit are represented in subscription metadata, not active billing. No checkout, payment capture, daily grant scheduler, or subscription activation endpoint is enabled in this milestone.
 - Daily free yellow grants and 48-hour expiry processing are not active until a trusted scheduler is added.
 - The wallet schema is not a substitute for a security review or production financial audit.
 

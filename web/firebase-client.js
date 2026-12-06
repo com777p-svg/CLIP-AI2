@@ -1,0 +1,99 @@
+import { initializeApp, getApps } from 'firebase/app';
+import { createUserWithEmailAndPassword, getAuth, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { doc, getDoc, getFirestore, serverTimestamp, setDoc } from 'firebase/firestore';
+
+const env = import.meta.env || {};
+const firebaseConfig = {
+  apiKey: env.VITE_FIREBASE_API_KEY || '',
+  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || '',
+  projectId: env.VITE_FIREBASE_PROJECT_ID || '',
+  appId: env.VITE_FIREBASE_APP_ID || '',
+  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || '',
+  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID || ''
+};
+const requiredConfig = ['apiKey', 'authDomain', 'projectId', 'appId'];
+const missingConfig = requiredConfig.filter(key => !firebaseConfig[key]);
+const configured = missingConfig.length === 0;
+
+let auth = null;
+let db = null;
+if (configured) {
+  const app = getApps().find(item => item.name === 'clip-ai') || initializeApp(firebaseConfig, 'clip-ai');
+  auth = getAuth(app);
+  db = getFirestore(app);
+}
+
+function requireFirebase() {
+  if (!configured) {
+    throw new Error('Firebase غير مربوط بعد. أضف إعدادات مشروع Firebase إلى متغيرات VITE_FIREBASE_* ثم أعد البناء.');
+  }
+}
+
+export function controlHealth() {
+  return {
+    ok: true,
+    configured,
+    provider: 'Firebase',
+    auth: configured ? 'Firebase Authentication' : 'not configured',
+    database: configured ? 'Cloud Firestore' : 'not configured',
+    wallet: 'server-managed; browser writes disabled',
+    missingConfig
+  };
+}
+
+export async function controlSignUp(email, password) {
+  requireFirebase();
+  const credential = await createUserWithEmailAndPassword(auth, email, password);
+  await setDoc(doc(db, 'users', credential.user.uid), {
+    email: credential.user.email || email,
+    createdAt: serverTimestamp()
+  });
+  return { user: credential.user, confirmation_required: false };
+}
+
+export async function controlSignIn(email, password) {
+  requireFirebase();
+  const credential = await signInWithEmailAndPassword(auth, email, password);
+  return { user: credential.user, confirmation_required: false };
+}
+
+export async function controlGetMe() {
+  requireFirebase();
+  const user = auth.currentUser;
+  if (!user) throw new Error('سجّل الدخول أولاً.');
+  const profile = await getDoc(doc(db, 'users', user.uid));
+  const walletSnapshot = await getDoc(doc(db, 'users', user.uid, 'private', 'wallet'));
+  const data = walletSnapshot.exists() ? walletSnapshot.data() : null;
+  const wallet = data && Number.isFinite(data.yellow) && Number.isFinite(data.blue)
+    ? { yellow: data.yellow, blue: data.blue, initialized: true }
+    : null;
+  return {
+    user: { uid: user.uid, email: user.email || '' },
+    profileExists: profile.exists(),
+    wallet
+  };
+}
+
+export async function controlSignOut() {
+  requireFirebase();
+  await signOut(auth);
+}
+
+export async function controlAnalyzeWithAI(segments, scenes = []) {
+  requireFirebase();
+  const user = auth.currentUser;
+  if (!user) throw new Error('سجّل الدخول أولاً لاستخدام تحليل AI السحابي.');
+  const endpoint = String(env.VITE_CLIPAI_AI_API_URL || '').trim();
+  if (!endpoint) {
+    throw new Error('بوابة AI السحابية لم تُنقل بعد من Netlify. الحساب عبر Firebase مستقل، وسيُعاد تفعيل تحليل AI عند تجهيز خادم آمن.');
+  }
+  const token = await user.getIdToken();
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ segments, scenes })
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload.ok) throw new Error(payload.error || 'تعذر تحليل الفيديو باستخدام AI.');
+  return payload;
+}

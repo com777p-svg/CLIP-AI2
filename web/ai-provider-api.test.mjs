@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { configuredProviders, parseProviderOrder, buildAnalysisPrompt, normalizeAnalysis } from "./ai-provider-api.mjs";
+import { configuredProviders, parseProviderOrder, buildAnalysisPrompt, normalizeAnalysis } from "./netlify/functions/ai-provider-api.mjs";
 
 test("provider discovery exposes only providers with server keys", () => {
   assert.deepEqual(configuredProviders({ OPENAI_API_KEY: "x", GEMINI_API_KEY: "", ANTHROPIC_API_KEY: "y" }), ["openai", "anthropic"]);

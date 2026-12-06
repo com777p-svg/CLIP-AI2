@@ -2,7 +2,7 @@ import { buildBrainReview, buildCreatorPackageDraft } from './brain-workflow.js'
 import { controlHealth, controlSignIn, controlSignUp, controlGetMe, controlSignOut } from './control-client.js';
 
 const byId = id => document.getElementById(id);
-const brainState = { review: null, packageDraft: null };
+const brainState = { review: null, packageDraft: null, segments: [] };
 const formatTime = value => {
   const seconds = Math.max(0, Math.floor(Number(value) || 0));
   return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
@@ -74,7 +74,8 @@ function downloadPackage() {
 }
 window.addEventListener('clipai:transcript-ready', event => {
   try {
-    brainState.review = buildBrainReview({ segments: event.detail?.segments, maxClips: 8 });
+    brainState.segments = event.detail?.segments || [];
+    brainState.review = buildBrainReview({ segments: brainState.segments, maxClips: 8 });
     brainState.packageDraft = null;
     byId('downloadBrainPackage').disabled = true;
     byId('brainPackage').replaceChildren();
@@ -87,13 +88,13 @@ byId('buildBrainPackage')?.addEventListener('click', () => {
 });
 byId('downloadBrainPackage')?.addEventListener('click', downloadPackage);
 byId('brainAnalyzeBtn')?.addEventListener('click', () => {
-  const transcript = byId('transcriptOutput');
-  if (!transcript || transcript.hidden || !transcript.textContent.trim()) {
-    setStatus('brainStatus', 'استورد فيديو ثم افتح أداة التفريغ المحلي من المحرر أولاً.', true);
+  if (!brainState.segments.length) {
+    setStatus('brainStatus', 'استورد فيديو ثم نفّذ التفريغ المحلي من المحرر أولاً.', true);
     document.querySelector('[data-tab="editor"]')?.scrollIntoView({ behavior: 'smooth' });
     return;
   }
-  setStatus('brainStatus', 'تم التفريغ مسبقًا؛ اضغط زر إعادة التفريغ من المحرر لتحديث اقتراحات AI Brain.');
+  try { brainState.review = buildBrainReview({ segments: brainState.segments, maxClips: 8 }); renderMoments(); setStatus('brainStatus', 'تم تحديث الاقتراحات من التفريغ الحالي.'); }
+  catch (error) { setStatus('brainStatus', error.message, true); }
 });
 
 async function refreshAccount() {

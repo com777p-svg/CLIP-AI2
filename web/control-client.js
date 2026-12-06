@@ -29,3 +29,16 @@ export async function controlSignOut() {
   try { if (accessToken) await request('/auth/logout', { method: 'POST', body: {} }); }
   finally { accessToken = null; }
 }
+
+/** Uses the in-memory session token without exposing it to other modules. */
+export async function controlAnalyzeWithAI(segments, scenes = []) {
+  if (!accessToken) throw new Error("سجّل الدخول أولاً لاستخدام تحليل AI السحابي.");
+  const response = await fetch("/.netlify/functions/ai-provider-api", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken },
+    body: JSON.stringify({ segments, scenes })
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload.ok) throw new Error(payload.error || "تعذر تحليل الفيديو باستخدام AI.");
+  return payload;
+}

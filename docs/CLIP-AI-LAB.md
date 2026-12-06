@@ -11,6 +11,13 @@ The Lab is a dedicated, isolated workspace for experimenting with CLIP AI's AI B
 - Track latency, token/API usage, errors, and estimated costs. Never silently switch to a paid provider or exceed configured budget.
 - Test local/free processing paths and report device limitations clearly.
 
+## Current AI Brain baseline (implemented prototype)
+- Local transcription supplies timestamped speech segments.
+- Local scene scanning supplies sparse visual-change timestamps.
+- `web/multimodal-moment-engine.js` fuses transcript cue scores with nearby scene-change evidence and exposes the signals behind each ranked candidate.
+- The fusion engine is deterministic and heuristic. It does not recognize actions, jokes, emotion, game events, story meaning, or clip quality semantically.
+- Unit tests cover transcript-only ranking, multi-signal support, and invalid input.
+
 ## Planned Lab areas
 1. **AI Brain sandbox** — configurable provider/model, prompts and structured output schemas; API credentials stored server-side only.
 2. **Moment evaluation bench** — compare candidate clips, scores, evidence, and overlap/context warnings.

@@ -29,6 +29,8 @@ create table if not exists public.clipai_subscriptions (
   plan_code text not null default 'creator_monthly',
   status text not null check (status in ('pending','active','past_due','cancelled','expired')),
   price_usd numeric(8,2) not null default 7.00 check (price_usd = 7.00),
+  daily_yellow_coins integer not null default 500 check (daily_yellow_coins = 500),
+  daily_blue_coins integer not null default 200 check (daily_blue_coins = 200),
   started_at timestamptz,
   period_ends_at timestamptz,
   created_at timestamptz not null default now()
@@ -109,6 +111,7 @@ declare y bigint; b bigint;
 begin
   if auth.role() <> 'service_role' then raise exception 'Service role required'; end if;
   if p_currency not in ('yellow','blue') or p_amount = 0 or abs(p_amount) > 1000000 then raise exception 'Invalid grant'; end if;
+  if p_idempotency_key is null or length(p_idempotency_key) < 12 or length(p_idempotency_key) > 160 then raise exception 'Invalid idempotency key'; end if;
   if p_currency='blue' and p_amount < 0 then raise exception 'Blue balance cannot be reversed below zero'; end if;
   insert into public.clipai_wallets(user_id) values(p_user_id) on conflict do nothing;
   if exists(select 1 from public.clipai_coin_ledger where user_id=p_user_id and idempotency_key=p_idempotency_key) then

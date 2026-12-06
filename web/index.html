@@ -31,6 +31,38 @@
       </aside>
       <section class="workspace">
         <div class="workspace-heading"><div><div class="eyebrow">CLIP AI STUDIO</div><h1 id="pageTitle">محرر الفيديو</h1><p id="pageSubtitle">تحكم كامل بمقاطعك، مع بقاء ملفاتك على جهازك.</p></div><button class="new-project" id="addMediaTop">＋ استيراد فيديوهات</button></div>
+        <section class="creator-dashboard" aria-label="CLIP AI Creator Workspace">
+          <div class="dashboard-intro">
+            <div><span class="eyebrow">YOUR CREATOR WORKSPACE</span><h2>من الفيديو إلى حزمة محتوى جاهزة للمراجعة</h2><p>اكتشف اللحظات، راجع المقاطع، وجهّز النصوص العربية والإنجليزية.</p></div>
+            <span class="dashboard-mark">✦ AI</span>
+          </div>
+          <div class="dashboard-grid">
+            <section class="dashboard-card brain-card" id="creatorBrainPanel">
+              <div class="dashboard-card-heading"><div><span class="eyebrow">CLIP AI BRAIN</span><h3>مساعد صناعة المحتوى</h3></div><span class="feature-tag">نسخة تجريبية</span></div>
+              <p>ابدأ باستيراد فيديو ثم نفّذ التفريغ المحلي من المحرر. سيقترح النظام لحظات أولية من النص لمراجعتها.</p>
+              <div class="brain-actions"><button class="primary-btn" id="brainAnalyzeBtn" type="button">تحديث اقتراحات التحليل</button><select id="brainPlatform" aria-label="منصة النشر"><option value="tiktok">TikTok · 9:16</option><option value="instagram">Instagram Reels · 9:16</option><option value="youtube">YouTube · 16:9</option><option value="facebook">Facebook · 9:16</option></select></div>
+              <p class="dashboard-status" id="brainStatus" role="status">بانتظار تفريغ فيديو من المحرر.</p>
+              <div id="brainMoments" class="brain-moments"></div>
+              <div class="brain-actions"><button class="secondary-btn" id="buildBrainPackage" type="button">تجهيز حزمة المحتوى</button><button class="secondary-btn" id="downloadBrainPackage" type="button" disabled>تصدير مسودة JSON</button></div>
+              <div id="brainPackage" class="brain-package"></div>
+              <small class="feature-disclaimer">تنبيه: الاقتراحات تعتمد حاليًا على تحليل نصي أولي، والنصوص قوالب قابلة للتحرير وليست نتائج نموذج AI دلالي أو ترجمة آلية.</small>
+            </section>
+            <section class="dashboard-card account-card" id="accountPanel">
+              <div class="dashboard-card-heading"><div><span class="eyebrow">CONTROL SERVER</span><h3>الحساب والمحفظة</h3></div><span class="account-lock">●</span></div>
+              <p>تسجيل الحساب والمحفظة عبر خادم آمن. لا تُحفظ كلمة المرور أو رموز الدخول في ملفات المشروع.</p>
+              <form id="accountForm" class="account-form">
+                <select id="accountMode" aria-label="نوع الحساب"><option value="signup">إنشاء حساب جديد</option><option value="login">لدي حساب — تسجيل الدخول</option></select>
+                <input id="accountEmail" type="email" autocomplete="email" placeholder="البريد الإلكتروني" required maxlength="254"/>
+                <input id="accountPassword" type="password" autocomplete="current-password" placeholder="كلمة المرور (10 أحرف على الأقل)" required minlength="10" maxlength="128"/>
+                <button id="accountSubmit" class="primary-btn" type="submit">إنشاء حساب</button>
+              </form>
+              <button id="accountLogout" class="secondary-btn" type="button" hidden>تسجيل الخروج</button>
+              <p class="dashboard-status" id="accountStatus" role="status">لم يتم تسجيل الدخول.</p>
+              <p class="dashboard-status" id="accountServerStatus" role="status">جارٍ فحص إعداد الخادم...</p>
+              <small class="feature-disclaimer">يتطلب التشغيل الفعلي إنشاء مشروع Supabase وتطبيق ملف قاعدة البيانات ثم إضافة مفاتيح الخادم في Netlify. لا يوجد دفع أو اشتراك مالي مفعّل هنا.</small>
+            </section>
+          </div>
+        </section>
         <section class="url-import-panel" aria-labelledby="urlImportTitle">
           <div class="url-import-copy"><b id="urlImportTitle">التحقق من رابط فيديو</b><span>افحص الرابط أولاً قبل فتحه أو استخدامه</span></div>
           <div class="url-import-controls"><input id="videoUrlInput" type="url" inputmode="url" maxlength="2048" placeholder="الصق رابط YouTube أو Twitch أو منصة أخرى" aria-label="رابط الفيديو"><button class="primary-btn" id="inspectUrlBtn" type="button">التحقق من الرابط</button></div>
@@ -123,6 +155,7 @@
     <dialog id="infoDialog"><div class="dialog-content"><button class="dialog-close" id="closeDialog">×</button><h2 id="dialogTitle">معلومة</h2><p id="dialogText"></p></div></dialog>
   </div>
   <script type="module" src="./device-consent.js"></script>
+  <script type="module" src="./creator-brain-ui.js"></script>
   <script type="module" src="./app.js"></script>
 </body>
 </html>

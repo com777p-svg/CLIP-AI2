@@ -11,6 +11,7 @@ export const BLUE_COIN = 'blue';
 
 export const SUBSCRIBER_DAILY_BLUE_COINS = 200;
 export const SUBSCRIBER_YELLOW_CREATION = 'unlimited';
+export const YELLOW_CREATION_COST = null;
 export const CREATED_CLIP_MIN_SECONDS = 10;
 export const CREATED_CLIP_MAX_SECONDS = 15;
 
@@ -32,7 +33,7 @@ function normalizeBalance(value) {
 export function getMonthlySubscriberBenefits({ isActiveMonthlySubscriber = false } = {}) {
   if (!isActiveMonthlySubscriber) {
     return {
-      yellowCreation: 'wallet-balance',
+      yellowCreation: 'pricing-not-configured',
       blueDailyGrant: 0,
       blueCoinsAccumulate: true
     };
@@ -84,12 +85,13 @@ export function quoteBlueCoinWatermarkRemoval(durationSeconds) {
   return tier === undefined ? null : BLUE_COIN_WATERMARK_PRICES[tier];
 }
 
-export function canCreateClip({ isActiveMonthlySubscriber = false, yellowBalance = 0 } = {}) {
+export function canCreateClip({ isActiveMonthlySubscriber = false } = {}) {
   if (isActiveMonthlySubscriber) return { allowed: true, payment: 'subscriber-unlimited-yellow' };
-  const balance = normalizeBalance(yellowBalance);
-  return balance > 0
-    ? { allowed: true, payment: 'yellow-coin', yellowCoinsToSpend: 1 }
-    : { allowed: false, payment: null, reason: 'insufficient-yellow-coins' };
+  return {
+    allowed: false,
+    payment: null,
+    reason: 'yellow-creation-price-not-configured'
+  };
 }
 
 export function canRemoveWatermark({ blueBalance = 0, durationSeconds } = {}) {

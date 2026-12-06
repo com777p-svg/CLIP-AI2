@@ -10,7 +10,7 @@ import { getFreeExportPlan, FREE_EXPORT_MAX_SECONDS, getCoinBalance } from './ex
 
 
 const $ = (id) => document.getElementById(id);
-const state = { clips: [], selected: null, ffmpeg: null, exporting: false, projectName: 'مشروعي الجديد', pendingProject: null, musicFile: null, musicUrl: null, ffmpegLogs: [], transcriptSuggestions: [], transcriptSourceClipId: null };
+const state = { clips: [], selected: null, ffmpeg: null, exporting: false, projectName: 'مشروعي الجديد', pendingProject: null, musicFile: null, musicUrl: null, ffmpegLogs: [], transcriptSuggestions: [], transcriptSourceClipId: null, sceneScanResult: [] };
 const input = $('fileInput'), video = $('videoPreview'), empty = $('emptyState');
 window.addEventListener('clipai:toast', event => toast(event.detail?.message || ''));
 const pointsBalance = $('pointsBalance'); if (pointsBalance) pointsBalance.textContent = '0 كوينز زرقاء';
@@ -67,6 +67,8 @@ async function scanSelectedScenes(){
    summary.textContent='فحص محلي للمشاهد: '+done+' من '+total+' عينة.';
   });
   const moments=result.scenes||[];
+  state.sceneScanResult = moments;
+  window.dispatchEvent(new CustomEvent('clipai:scene-scan-ready',{detail:{scenes:moments,sourceClipId:clip.id}}));
   summary.textContent='اكتمل الفحص المحلي: '+result.processed+' عينة، ووجد '+moments.length+' انتقالات بصرية محتملة. هذه ليست اختيارات AI للنشر بعد.';
   if(moments.length){
    const times=moments.slice(0,8).map(item=>Math.floor(item.time/60).toString().padStart(2,'0')+':'+Math.floor(item.time%60).toString().padStart(2,'0'));
@@ -85,7 +87,7 @@ async function transcribeSelectedVideo(){
   output.textContent=result.segments.map(s=>'['+fmt(s.start)+'–'+fmt(s.end)+'] '+s.text).join('\n');
   output.hidden=false;
   const suggestions=suggestTranscriptMoments(result.segments);
-  window.dispatchEvent(new CustomEvent('clipai:transcript-ready',{detail:{segments:result.segments,languageHint:result.languageHint}}));
+  window.dispatchEvent(new CustomEvent('clipai:transcript-ready',{detail:{segments:result.segments,languageHint:result.languageHint,scenes:state.sceneScanResult}}));
   state.transcriptSuggestions=suggestions.suggestions||[];state.transcriptSourceClipId=clip.id;
   const draftButton=$('createDraftClipsBtn');if(draftButton)draftButton.disabled=state.transcriptSuggestions.length===0;
   const suggestionBox=$('transcriptSuggestions');

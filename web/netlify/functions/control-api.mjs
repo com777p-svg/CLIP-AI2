@@ -32,11 +32,11 @@ async function currentUser(token) {
 export const handler = async (event) => {
   if (event.httpMethod === "OPTIONS") return reply(204, {});
   const c = config();
-  if (!c.url || !c.anon) return reply(503, { ok: false, configured: false, error: "خادم الحسابات غير مربوط بعد. يلزم إعداد SUPABASE_URL وSUPABASE_ANON_KEY وSUPABASE_SERVICE_ROLE_KEY." });
   const route = event.queryStringParameters?.action || "/health";
   if (event.httpMethod === "GET" && route === "/health") {
     return reply(200, { ok: true, configured: Boolean(c.url && c.anon && c.service), auth: "Supabase Auth", wallet: "Postgres ledger RPC", payments: "not enabled" });
   }
+  if (!c.url || !c.anon || !c.service) return reply(503, { ok: false, configured: false, error: "خادم الحسابات غير مربوط بعد. يلزم إعداد SUPABASE_URL وSUPABASE_ANON_KEY وSUPABASE_SERVICE_ROLE_KEY." });
   if (!event.body || event.body.length > MAX_BODY) {
     if (event.httpMethod !== "GET") return reply(413, { ok: false, error: "حجم الطلب أكبر من المسموح." });
   }

@@ -1,5 +1,5 @@
 import { buildBrainReview, buildCreatorPackageDraft } from './brain-workflow.js';
-import { controlHealth, controlSignIn, controlSignUp, controlGetMe, controlSignOut } from './control-client.js';
+import { controlHealth, controlSignIn, controlSignUp, controlGetMe, controlSignOut, controlAnalyzeWithAI } from './control-client.js';
 
 const byId = id => document.getElementById(id);
 const brainState = { review: null, packageDraft: null, segments: [], scenes: [] };
@@ -137,3 +137,40 @@ byId('accountMode')?.addEventListener('change', event => {
   byId('accountSubmit').textContent = event.target.value === 'signup' ? 'إنشاء حساب' : 'تسجيل الدخول';
 });
 refreshAccount();
+
+byId('brainAiAnalyzeBtn')?.addEventListener('click', async event => {
+  if (!brainState.segments.length) {
+    setStatus('brainStatus', 'نفّذ التفريغ المحلي أولاً، ثم أعد المحاولة.', true);
+    return;
+  }
+  const button = event.currentTarget;
+  button.disabled = true;
+  button.textContent = 'جارٍ تحليل المحتوى...';
+  setStatus('brainStatus', 'يرسل CLIP AI نص التفريغ والتوقيتات فقط إلى مزوّد AI المختار؛ لا يتم رفع الفيديو أو الصوت.');
+  try {
+    const segments = brainState.segments.map(s => ({ start: Number(s.start), end: Number(s.end), text: String(s.text || '') }));
+    const result = await controlAnalyzeWithAI(segments, brainState.scenes);
+    brainState.review = {
+      moments: result.analysis.moments.map((moment, index) => ({
+        ...moment,
+        excerpt: moment.summary,
+        score: Math.round(moment.confidence * 100),
+        reason: moment.reason + ' · ' + result.provider
+      })),
+      warning: 'تحليل نموذج AI للنص والتوقيتات فقط؛ لم يشاهد النموذج إطارات الفيديو.',
+      sourceSegments: segments.length,
+      sceneSignals: brainState.scenes.length,
+      methodology: 'server-side multi-provider AI'
+    };
+    brainState.packageDraft = null;
+    byId('downloadBrainPackage').disabled = true;
+    byId('brainPackage').replaceChildren();
+    renderMoments();
+    setStatus('brainStatus', 'اكتمل تحليل ' + result.analysis.moments.length + ' لحظات عبر ' + result.provider + ' (' + result.model + '). راجع النتائج قبل اعتمادها.');
+  } catch (error) {
+    setStatus('brainStatus', error.message || 'تعذر تحليل AI.', true);
+  } finally {
+    button.disabled = false;
+    button.textContent = 'تحليل ذكي عبر مزوّد AI';
+  }
+});

@@ -8,10 +8,12 @@ test('brain review marks transcript results as heuristic and preserves timestamp
     { start: 5, end: 8, text: 'The result was incredible and unexpected.' },
     { start: 9, end: 12, text: 'That was the best moment of the entire game!' }
   ] });
-  assert.equal(result.status, 'heuristic-review');
+  assert.equal(result.status, 'transcript-only-heuristic');
   assert.ok(result.sourceSegments === 3);
   assert.ok(Array.isArray(result.moments));
-  assert.match(result.warning, /راجع السياق/);
+  assert.equal(result.sceneSignals, 0);
+  assert.ok(result.moments.every(moment => Number.isFinite(moment.score)));
+  assert.match(result.warning, /قابلة للمراجعة/);
 });
 
 test('creator draft includes Arabic and English editable copy and original audio policy', () => {

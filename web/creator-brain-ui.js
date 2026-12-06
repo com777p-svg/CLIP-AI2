@@ -2,7 +2,7 @@ import { buildBrainReview, buildCreatorPackageDraft } from './brain-workflow.js'
 import { controlHealth, controlSignIn, controlSignUp, controlGetMe, controlSignOut } from './control-client.js';
 
 const byId = id => document.getElementById(id);
-const brainState = { review: null, packageDraft: null, segments: [] };
+const brainState = { review: null, packageDraft: null, segments: [], scenes: [] };
 const formatTime = value => {
   const seconds = Math.max(0, Math.floor(Number(value) || 0));
   return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
@@ -26,7 +26,7 @@ function renderMoments() {
     const time = document.createElement('span'); time.textContent = formatTime(moment.start) + ' – ' + formatTime(moment.end);
     head.append(check, title, time);
     const excerpt = document.createElement('p'); excerpt.textContent = moment.excerpt || 'لا يوجد نص واضح لهذه اللحظة.';
-    const note = document.createElement('small'); note.textContent = 'إشارة أولية: ' + moment.score + '/100 — ' + moment.reason;
+    const note = document.createElement('small'); note.textContent = 'درجة إشارات: ' + moment.score + '/100 — ' + moment.reason;
     card.append(head, excerpt, note); host.append(card);
   });
   setStatus('brainStatus', brainState.review.warning);
@@ -71,15 +71,24 @@ function downloadPackage() {
   const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'clip-ai-creator-package.json'; anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+window.addEventListener('clipai:scene-scan-ready', event => {
+  brainState.scenes = Array.isArray(event.detail?.scenes) ? event.detail.scenes : [];
+  if (brainState.segments.length) {
+    try { brainState.review = buildBrainReview({ segments: brainState.segments, scenes: brainState.scenes, maxClips: 8 }); renderMoments(); setStatus('brainStatus', 'أُعيد ترتيب اللحظات بعد إضافة ' + brainState.scenes.length + ' إشارة تغيّر بصري.'); }
+    catch (error) { setStatus('brainStatus', error.message, true); }
+  }
+});
+
 window.addEventListener('clipai:transcript-ready', event => {
   try {
     brainState.segments = event.detail?.segments || [];
-    brainState.review = buildBrainReview({ segments: brainState.segments, maxClips: 8 });
+    brainState.scenes = event.detail?.scenes || brainState.scenes;
+    brainState.review = buildBrainReview({ segments: brainState.segments, scenes: brainState.scenes, maxClips: 8 });
     brainState.packageDraft = null;
     byId('downloadBrainPackage').disabled = true;
     byId('brainPackage').replaceChildren();
     renderMoments();
-    setStatus('brainStatus', 'اكتمل التحليل الأولي. ' + brainState.review.moments.length + ' اقتراحات للمراجعة.');
+    setStatus('brainStatus', 'اكتمل التحليل الأولي. ' + brainState.review.moments.length + ' اقتراحات للمراجعة · إشارات المشاهد: ' + brainState.review.sceneSignals);
   } catch (error) { setStatus('brainStatus', error.message || 'تعذر تحليل التفريغ.', true); }
 });
 byId('buildBrainPackage')?.addEventListener('click', () => {
@@ -92,7 +101,7 @@ byId('brainAnalyzeBtn')?.addEventListener('click', () => {
     document.querySelector('[data-tab="editor"]')?.scrollIntoView({ behavior: 'smooth' });
     return;
   }
-  try { brainState.review = buildBrainReview({ segments: brainState.segments, maxClips: 8 }); renderMoments(); setStatus('brainStatus', 'تم تحديث الاقتراحات من التفريغ الحالي.'); }
+  try { brainState.review = buildBrainReview({ segments: brainState.segments, scenes: brainState.scenes, maxClips: 8 }); renderMoments(); setStatus('brainStatus', 'تم تحديث الاقتراحات من ' + brainState.review.sourceSegments + ' مقاطع تفريغ و' + brainState.review.sceneSignals + ' إشارات مشهد. ' + brainState.review.methodology); }
   catch (error) { setStatus('brainStatus', error.message, true); }
 });
 

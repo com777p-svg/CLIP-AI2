@@ -33,7 +33,7 @@ export const handler = async (event) => {
   if (event.httpMethod === "OPTIONS") return reply(204, {});
   const c = config();
   if (!c.url || !c.anon) return reply(503, { ok: false, configured: false, error: "خادم الحسابات غير مربوط بعد. يلزم إعداد SUPABASE_URL وSUPABASE_ANON_KEY وSUPABASE_SERVICE_ROLE_KEY." });
-  const route = (event.path || "").split("/control-api")[1] || "/health";
+  const route = event.queryStringParameters?.action || "/health";
   if (event.httpMethod === "GET" && route === "/health") {
     return reply(200, { ok: true, configured: Boolean(c.url && c.anon && c.service), auth: "Supabase Auth", wallet: "Postgres ledger RPC", payments: "not enabled" });
   }

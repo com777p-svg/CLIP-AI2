@@ -7,6 +7,7 @@ import {
   CREATED_CLIP_MIN_SECONDS,
   CREATED_CLIP_MAX_SECONDS,
   BLUE_COIN_WATERMARK_PRICES,
+  BLUE_COIN_WATERMARK_COINS_PER_SECOND,
   YELLOW_CREATION_COST,
   getCoinWalletShape,
   getMonthlySubscriberBenefits,
@@ -65,10 +66,18 @@ test('invalid subscription IDs and calendar dates cannot create grants', () => {
   assert.equal(buildDailyBlueGrant({ subscriptionId: 'sub_1', eligibleDay: '2026-02-30', isActiveMonthlySubscriber: true }), null);
 });
 
-test('watermark price stays disabled until the owner approves a price table', () => {
-  assert.equal(BLUE_COIN_WATERMARK_PRICES, null);
-  assert.equal(quoteBlueCoinWatermarkRemoval(10), null);
-  assert.deepEqual(canRemoveWatermark({ blueBalance: 1000, durationSeconds: 10 }), {
-    allowed: false, cost: null, reason: 'pricing-not-configured'
+test('watermark removal costs 20 blue coins per 10 seconds', () => {
+  assert.equal(BLUE_COIN_WATERMARK_COINS_PER_SECOND, 2);
+  assert.deepEqual(BLUE_COIN_WATERMARK_PRICES, { coinsPerSecond: 2 });
+  assert.equal(quoteBlueCoinWatermarkRemoval(10), 20);
+  assert.equal(quoteBlueCoinWatermarkRemoval(15), 30);
+  assert.equal(quoteBlueCoinWatermarkRemoval(10.5), 21);
+  assert.equal(quoteBlueCoinWatermarkRemoval(0), null);
+  assert.equal(quoteBlueCoinWatermarkRemoval(-1), null);
+  assert.deepEqual(canRemoveWatermark({ blueBalance: 20, durationSeconds: 10 }), {
+    allowed: true, cost: 20, blueCoinsToSpend: 20
+  });
+  assert.deepEqual(canRemoveWatermark({ blueBalance: 19, durationSeconds: 10 }), {
+    allowed: false, cost: 20, reason: 'insufficient-blue-coins'
   });
 });

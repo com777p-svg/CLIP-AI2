@@ -10,7 +10,7 @@ import { getFreeExportPlan, FREE_EXPORT_MAX_SECONDS, getCoinBalance } from './ex
 
 
 const $ = (id) => document.getElementById(id);
-const state = { clips: [], selected: null, ffmpeg: null, exporting: false, projectName: 'مشروعي الجديد', pendingProject: null, musicFile: null, musicUrl: null, ffmpegLogs: [], transcriptSuggestions: [], transcriptSourceClipId: null, sceneScanResult: [] };
+const state = { clips: [], selected: null, ffmpeg: null, exporting: false, projectName: 'مشروعي الجديد', pendingProject: null, musicFile: null, musicUrl: null, ffmpegLogs: [], transcriptSuggestions: [], transcriptSourceClipId: null, sceneScanResult: [], sceneScanSourceClipId: null };
 const input = $('fileInput'), video = $('videoPreview'), empty = $('emptyState');
 window.addEventListener('clipai:toast', event => toast(event.detail?.message || ''));
 const pointsBalance = $('pointsBalance'); if (pointsBalance) pointsBalance.textContent = '0 كوينز زرقاء';
@@ -68,6 +68,7 @@ async function scanSelectedScenes(){
   });
   const moments=result.scenes||[];
   state.sceneScanResult = moments;
+  state.sceneScanSourceClipId = clip.id;
   window.dispatchEvent(new CustomEvent('clipai:scene-scan-ready',{detail:{scenes:moments,sourceClipId:clip.id}}));
   summary.textContent='اكتمل الفحص المحلي: '+result.processed+' عينة، ووجد '+moments.length+' انتقالات بصرية محتملة. هذه ليست اختيارات AI للنشر بعد.';
   if(moments.length){
@@ -87,7 +88,7 @@ async function transcribeSelectedVideo(){
   output.textContent=result.segments.map(s=>'['+fmt(s.start)+'–'+fmt(s.end)+'] '+s.text).join('\n');
   output.hidden=false;
   const suggestions=suggestTranscriptMoments(result.segments);
-  window.dispatchEvent(new CustomEvent('clipai:transcript-ready',{detail:{segments:result.segments,languageHint:result.languageHint,scenes:state.sceneScanResult}}));
+  window.dispatchEvent(new CustomEvent('clipai:transcript-ready',{detail:{segments:result.segments,languageHint:result.languageHint,scenes:state.sceneScanSourceClipId===clip.id?state.sceneScanResult:[]}}));
   state.transcriptSuggestions=suggestions.suggestions||[];state.transcriptSourceClipId=clip.id;
   const draftButton=$('createDraftClipsBtn');if(draftButton)draftButton.disabled=state.transcriptSuggestions.length===0;
   const suggestionBox=$('transcriptSuggestions');
@@ -163,7 +164,7 @@ function render(){
  });
  updateButtons();persist();
 }
-function selectClip(id){state.selected=id;$('scanScenesBtn').disabled=!selected()?.file;const c=selected();if(!c)return;video.src=c.url;video.hidden=false;empty.hidden=true;video.currentTime=Math.min(c.start,Math.max(0,c.end-.05));$('seekSlider').max=String(c.duration||0);$('seekSlider').value=String(c.start);video.onloadedmetadata=()=>{video.currentTime=Math.min(c.start,Math.max(0,c.end-.05));$('seekSlider').max=String(c.duration||0);$('seekSlider').value=String(c.start);$('timeReadout').textContent=fmt(video.currentTime)+' / '+fmt(c.duration)};render()}
+function selectClip(id){if(state.sceneScanSourceClipId&&state.sceneScanSourceClipId!==id){state.sceneScanResult=[];state.sceneScanSourceClipId=null;window.dispatchEvent(new CustomEvent('clipai:scene-scan-ready',{detail:{scenes:[],sourceClipId:id}}));}state.selected=id;$('scanScenesBtn').disabled=!selected()?.file;const c=selected();if(!c)return;video.src=c.url;video.hidden=false;empty.hidden=true;video.currentTime=Math.min(c.start,Math.max(0,c.end-.05));$('seekSlider').max=String(c.duration||0);$('seekSlider').value=String(c.start);video.onloadedmetadata=()=>{video.currentTime=Math.min(c.start,Math.max(0,c.end-.05));$('seekSlider').max=String(c.duration||0);$('seekSlider').value=String(c.start);$('timeReadout').textContent=fmt(video.currentTime)+' / '+fmt(c.duration)};render()}
 function removeClip(id){const i=state.clips.findIndex(c=>c.id===id);if(i<0)return;URL.revokeObjectURL(state.clips[i].url);state.clips.splice(i,1);state.selected=state.clips[Math.max(0,i-1)]?.id||null;if(state.selected)selectClip(state.selected);else render();toast('تم حذف المقطع')}
 function moveClip(index,delta){const next=index+delta;if(next<0||next>=state.clips.length)return;[state.clips[index],state.clips[next]]=[state.clips[next],state.clips[index]];render()}
 function addFiles(files){const {videos:validFiles,rejectedCount:rejected}=partitionMediaFiles(files);for(const file of validFiles){const url=URL.createObjectURL(file);const clip={id:uid(),file,url,name:file.name,start:0,end:0,duration:0};const probe=document.createElement('video');probe.preload='metadata';probe.src=url;probe.onloadedmetadata=()=>{clip.duration=probe.duration;clip.end=probe.duration;const saved=state.pendingProject?.clips?.find(item=>item.name===clip.name);if(saved){clip.start=Math.max(0,Math.min(Number(saved.start)||0,Math.max(0,clip.duration-.1)));clip.end=Math.max(clip.start+.1,Math.min(Number(saved.end)||clip.duration,clip.duration));}if(!state.selected)state.selected=clip.id;render();if(state.selected===clip.id)selectClip(clip.id)};probe.onerror=()=>{toast('تعذر قراءة '+file.name);state.clips=state.clips.filter(item=>item.id!==clip.id);URL.revokeObjectURL(url);render()};state.clips.push(clip)}const status=$('localImportStatus');if(status)status.textContent=validFiles.length?validFiles.length+' ملف فيديو تمت إضافته إلى مساحة العمل محليًا.'+(rejected?' تم تجاهل '+rejected+' ملف غير فيديو.':''):('لم تتم إضافة فيديو؛ تم تجاهل '+rejected+' ملف غير فيديو.');if(validFiles.length){render();toast('تمت إضافة '+validFiles.length+' فيديو إلى الخط الزمني'+(rejected?'، وتم تجاهل '+rejected+' ملف غير مدعوم':''))}else toast('اختر ملف فيديو مدعومًا فقط')}

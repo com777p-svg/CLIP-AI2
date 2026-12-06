@@ -88,9 +88,11 @@ The manual professional multi-track editor is a separate later stage and must no
 ## Current implementation status (honest)
 
 - `web/ai-pipeline.js` contains utilities for scoring worker-supplied metrics and building bilingual subtitle manifests. It does not itself perform semantic AI analysis or translation.
-- `web/content-package.js` validates and packages worker-produced Arabic/English titles, descriptions, hook variants, hashtags, selected clip ranges, and platform recommendations. It does not generate those assets.
+- `web/content-package.js` validates worker-produced Arabic/English assets. `web/brain-workflow.js` now adds a local heuristic review step and editable Arabic/English starter templates from transcript excerpts; these are not semantic AI analysis, automatic translation, or AI-written publishing copy.
 - `web/content-package.test.js` checks language restrictions, original-audio policy, clip validation, and platform validation.
-- The current browser app still does not connect a real semantic AI worker, translation service, production queue, distributed worker fleet, or end-to-end automatic rendering workflow.
+- The browser now includes a Creator Workspace with transcript-triggered moment suggestions and editable bilingual content-package drafts. These suggestions remain heuristic and do not understand full video context.
+- A Supabase-backed control API adapter, auth UI, wallet schema, and ledger RPC migration have been added. They remain inactive until a Supabase project is provisioned, the migration is applied, and server-only Netlify environment variables are configured.
+- The browser app still does not connect a real semantic AI worker, translation service, production queue, distributed worker fleet, or end-to-end automatic rendering workflow.
 
 Do not advertise any of those planned services as operational until implemented and tested end to end.
 

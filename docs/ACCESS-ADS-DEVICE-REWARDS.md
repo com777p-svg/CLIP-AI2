@@ -6,13 +6,22 @@ Status: implementation contract only. No ad network, subscription provider, dist
 
 - Free tier: one exported video per account/project entitlement, maximum 15 seconds, automatic edit, CLIP AI watermark, and one completed eligible ad view before export.
 - Subscriber tier: monthly subscribers receive unlimited yellow creation coins while the subscription is active, plus 200 blue coins per day.
-- Yellow coins: creation currency only. Each creation operation spends yellow coins to produce one automatically edited clip, maximum 10–15 seconds, with an animated CLIP AI watermark. Yellow coins are not used to remove watermarks. The monthly subscriber's yellow creation allowance is unlimited while the subscription is active; the free-user yellow earning/allocation rule remains to be defined.
+- Yellow coins: creation currency only. Each creation operation produces one automatically edited clip, maximum 15 seconds, with an animated CLIP AI watermark. Yellow coins are never used to remove watermarks. The monthly subscriber's yellow creation allowance is unlimited while the subscription is active. The number of yellow coins charged per non-subscriber creation and the free-user yellow earning/allocation rule remain unset; do not assume one yellow coin per creation.
 - Blue coins: watermark-removal currency only. Redemption applies to one video at a time for users spending earned blue coins. The product owner's current example is 20 blue coins to remove the watermark from a 10-second video; the complete duration-based price table still needs approval. Blue coins do not create videos.
 - Monthly subscriber blue-coin allowance: credit 200 blue coins per subscription day to the server-side wallet. Unused daily credits accumulate without expiry while the account retains its earned balance; they are not reset or forfeited at the end of each day. Subscription expiry stops future daily grants but does not erase already credited blue coins.
 - Subscriber benefits and coin balances must be represented separately: unlimited yellow creation entitlement while active, and a cumulative blue-coin ledger. Do not treat either as a client-side flag or local-storage balance.
 - Device contribution: optional, off by default, and never required to use the editor. Opting in only permits the app to offer a specific task. Every task needs a separate confirmation showing purpose, estimated duration, data transferred, battery/network impact, and reward.
 - No coins for opting in, opening the app, or merely accepting a task. Credit only after a trusted server verifies a completed task.
 - Coins are in-app points, not cash, not transferable, and not withdrawable unless a separately reviewed product/legal decision changes that policy.
+
+
+## Pricing decisions still required
+
+The coin policy code is a pure rules module and is not a wallet or payment backend. It deliberately refuses non-subscriber creation authorization while the yellow-coin cost per creation is unset, and refuses blue-coin watermark redemption while the approved duration price table is unset.
+
+The owner's example of 20 blue coins for a 10-second watermark removal is a discussion reference only; it is not activated as a production price. The full duration tiers and rounding rule must be approved before enabling redemption. No code may infer a price for 15 seconds or longer from that example.
+
+Before pricing is configured, the owner must decide: (1) yellow-coin cost for one creation, (2) how free users earn or receive yellow coins, (3) blue-coin removal prices by clip duration and any rounding rule, and (4) whether a monthly subscription removes the watermark directly or still uses its accumulated blue balance. Existing decisions remain: monthly subscribers have unlimited yellow creation and receive 200 cumulative blue coins per eligible subscription day.
 
 ## Trust boundaries
 

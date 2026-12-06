@@ -85,6 +85,7 @@ async function transcribeSelectedVideo(){
   output.textContent=result.segments.map(s=>'['+fmt(s.start)+'–'+fmt(s.end)+'] '+s.text).join('\n');
   output.hidden=false;
   const suggestions=suggestTranscriptMoments(result.segments);
+  window.dispatchEvent(new CustomEvent('clipai:transcript-ready',{detail:{segments:result.segments,languageHint:result.languageHint}}));
   state.transcriptSuggestions=suggestions.suggestions||[];state.transcriptSourceClipId=clip.id;
   const draftButton=$('createDraftClipsBtn');if(draftButton)draftButton.disabled=state.transcriptSuggestions.length===0;
   const suggestionBox=$('transcriptSuggestions');
@@ -190,7 +191,7 @@ async function exportVideo(){if(state.exporting||!state.clips.length)return;cons
 $('exportBtn').onclick=exportVideo;
 $('helpBtn').onclick=()=>{$('dialogTitle').textContent='طريقة استخدام CLIP AI';$('dialogText').textContent='استورد فيديوهات متعددة، اختر مقطعًا، اضبط بدايته ونهايته، ثم رتّب المقاطع أو قسّمها عند مؤشر التشغيل. زر تصدير MP4 يشغّل محرك FFmpeg داخل المتصفح. الملفات لا تُرفع إلى خادم. التصدير قد يستهلك ذاكرة كبيرة على الهواتف.';$('infoDialog').showModal()};
 $('closeDialog').onclick=()=>$('infoDialog').close();
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{const tab=b.dataset.tab;if(tab==='editor')return;const msg=tab==='auto'?'المونتاج التلقائي يحتاج ربط نموذج ذكاء اصطناعي وخادم آمن قبل تفعيله.':'هذه الوحدة ضمن بنية المشروع، وسيتم ربطها بخدمات فعلية قبل إعلان جاهزيتها.';$('dialogTitle').textContent=b.textContent.trim();$('dialogText').textContent=msg;$('infoDialog').showModal()});
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{const tab=b.dataset.tab;if(tab==='editor'){document.querySelector('.workspace-heading')?.scrollIntoView({behavior:'smooth'});return}if(tab==='auto'){document.getElementById('creatorBrainPanel')?.scrollIntoView({behavior:'smooth'});return}const msg=tab==='lab'?'مختبر AI سيستضيف تجارب النماذج وتقييم الجودة والتكلفة قبل تفعيلها للمستخدمين.':'قسم المشاريع المحفوظة محليًا قيد التوسعة.';$('dialogTitle').textContent=b.textContent.trim();$('dialogText').textContent=msg;$('infoDialog').showModal()});
 window.addEventListener('beforeunload',()=>{state.clips.forEach(c=>URL.revokeObjectURL(c.url));if(state.musicUrl)URL.revokeObjectURL(state.musicUrl)});
 try{const recovered=JSON.parse(localStorage.getItem('clipai-project-meta')||'null');if(recovered?.format==='CLIPAI_PROJECT_V1'){state.pendingProject=recovered;$('projectName').value=recovered.name||$('projectName').value;if(recovered.aspect)$('aspectSelect').value=recovered.aspect;if(recovered.quality)$('qualitySelect').value=recovered.quality;if(recovered.fps)$('fpsSelect').value=recovered.fps;if(recovered.musicVolume!==undefined)$('musicVolume').value=String(recovered.musicVolume);if(recovered.brightness!==undefined)$('brightness').value=String(recovered.brightness);if(recovered.contrast!==undefined)$('contrast').value=String(recovered.contrast);if(recovered.saturation!==undefined)$('saturation').value=String(recovered.saturation);applyEffects();$('ratioLabel').textContent=$('aspectSelect').value;toast('تم استرجاع بيانات مشروعك السابق؛ أعد استيراد الفيديوهات والصوت الأصليين.')}}catch{localStorage.removeItem('clipai-project-meta')}
 $('checkDeviceBtn')?.addEventListener('click',checkLocalDevice);

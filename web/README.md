@@ -29,3 +29,6 @@ npm run preview
 - Control server code and Supabase SQL migration are included, but accounts and wallet remain inactive until Supabase is configured and the migration is applied.
 - AI Lab execution, URL downloading, social publishing, and end-to-end automatic rendering are not active. They require provider integrations, credentials, security controls, and integration tests.
 - HTTPS deployment still requires repository hosting configuration and a successful deployment run.
+
+- A server-side multi-provider AI gateway now supports Gemini, OpenAI, and Anthropic for transcript-based semantic analysis. Configure provider keys and Supabase authentication in Netlify; see `docs/MULTI-PROVIDER-AI.md`.
+- Creator Brain includes an explicit cloud-AI action. It sends transcript text/timestamps and sparse scene markers only; source video/audio are not uploaded. The AI gateway remains unavailable until server secrets and authentication are configured.

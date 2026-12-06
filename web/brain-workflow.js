@@ -2,25 +2,23 @@
  * Local AI Brain workflow foundation.
  * Uses transcript heuristics only; never labels heuristic results as semantic AI.
  */
-import { suggestTranscriptMoments } from './transcript-moment-scan.js';
+import { analyzeMomentCandidates } from './multimodal-moment-engine.js';
 
-export function buildBrainReview({ segments, maxClips = 5 } = {}) {
-  if (!Array.isArray(segments) || !segments.length) throw new TypeError('Transcript segments are required.');
-  const result = suggestTranscriptMoments(segments);
-  const moments = (result.suggestions || []).slice(0, Math.max(1, Math.min(12, Number(maxClips) || 5)))
-    .map((item, index) => ({
-      id: 'brain-moment-' + (index + 1),
-      start: Number(item.start),
-      end: Number(item.end),
-      score: Number(item.heuristicScore) || 0,
-      excerpt: String(item.text || '').trim(),
-      reason: 'اقتراح أولي اعتمادًا على إشارات الكلمات والتوقيت في التفريغ، وليس فهمًا دلاليًا للمشهد.'
+export function buildBrainReview({ segments, scenes = [], maxClips = 5 } = {}) {
+  const analysis = analyzeMomentCandidates(segments, scenes, { maxClips });
+  const moments = analysis.moments.slice(0, Math.max(1, Math.min(12, Number(maxClips) || 5)))
+    .map(item => ({
+      ...item,
+      reason: item.reason || 'إشارات أولية من التفريغ والمشهد.'
     }));
   return {
-    status: 'heuristic-review',
+    status: analysis.status,
     sourceSegments: segments.length,
+    sceneSignals: analysis.sceneSignals,
+    candidatesEvaluated: analysis.candidatesEvaluated,
     moments,
-    warning: 'هذه اقتراحات محلية أولية. راجع السياق يدويًا قبل اعتماد أي مقطع.'
+    methodology: analysis.methodology,
+    warning: analysis.warning
   };
 }
 

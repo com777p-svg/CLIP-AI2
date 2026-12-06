@@ -63,9 +63,8 @@ function downloadPackage() {
   if (!brainState.packageDraft) return;
   for (const field of document.querySelectorAll('[data-copy-field]')) {
     const [language, key] = field.dataset.copyField.split('.');
-    const target = language === 'arabic' ? 'ar' : 'en';
     const clip = brainState.packageDraft.clips[Number(field.closest('.brain-package-card').querySelector('b').textContent.match(/\d+/)?.[0] || 1) - 1];
-    if (clip) clip[target][key] = field.value;
+    if (clip) clip[language][key] = field.value;
   }
   const blob = new Blob([JSON.stringify(brainState.packageDraft, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);

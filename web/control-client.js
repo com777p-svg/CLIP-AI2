@@ -6,7 +6,7 @@ let accessToken = null;
 async function request(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
   if (accessToken) headers.Authorization = 'Bearer ' + accessToken;
-  const response = await fetch('/.netlify/functions/control-api' + path, {
+  const response = await fetch('/.netlify/functions/control-api?action=' + encodeURIComponent(path), {
     ...options, headers, body: options.body ? JSON.stringify(options.body) : undefined
   });
   const payload = await response.json().catch(() => ({}));

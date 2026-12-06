@@ -24,5 +24,7 @@ npm run preview
 ## Limitations
 - FFmpeg.wasm core is downloaded from unpkg on first export; internet is required for initial engine loading. Export can exceed available RAM on long/high-resolution videos, especially on phones.
 - This milestone is a single video sequence with one background audio layer, not a full multi-track compositor. Audio preview is separate from video preview; final export mixes the imported background track with source audio when present.
-- AI auto-editing, AI Lab execution, URL import, cloud accounts/projects, and social publishing are not active. They require authenticated backend services, provider credentials, security controls, and integration tests.
+- Creator Workspace now displays transcript-based heuristic moment suggestions and editable Arabic/English starter copy. It is not semantic AI or machine translation.
+- Control server code and Supabase SQL migration are included, but accounts and wallet remain inactive until Supabase is configured and the migration is applied.
+- AI Lab execution, URL downloading, social publishing, and end-to-end automatic rendering are not active. They require provider integrations, credentials, security controls, and integration tests.
 - HTTPS deployment still requires repository hosting configuration and a successful deployment run.

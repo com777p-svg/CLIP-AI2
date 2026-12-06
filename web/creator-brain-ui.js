@@ -108,7 +108,7 @@ byId('brainAnalyzeBtn')?.addEventListener('click', () => {
 async function refreshAccount() {
   try {
     const health = await controlHealth();
-    setStatus('accountServerStatus', health.configured ? 'خادم التحكم مربوط.' : 'واجهة الخادم موجودة، لكن قاعدة البيانات ومفاتيح Supabase لم تُربط بعد.');
+    setStatus('accountServerStatus', health.configured ? 'Firebase Auth وFirestore جاهزان بعد إعداد المشروع.' : 'Firebase غير مربوط بعد. أضف إعدادات VITE_FIREBASE_* ثم أعد البناء.');
   } catch (error) { setStatus('accountServerStatus', error.message, true); }
 }
 byId('accountForm')?.addEventListener('submit', async event => {
@@ -123,7 +123,7 @@ byId('accountForm')?.addEventListener('submit', async event => {
       setStatus('accountStatus', 'تم إنشاء الطلب. افتح رسالة تأكيد البريد ثم سجّل الدخول.');
     } else {
       const me = await controlGetMe();
-      setStatus('accountStatus', 'تم تسجيل الدخول: ' + me.user.email + ' · الأصفر: ' + me.wallet.yellow + ' · الأزرق: ' + me.wallet.blue);
+      setStatus('accountStatus', me.wallet ? ('تم تسجيل الدخول: ' + me.user.email + ' · الأصفر: ' + me.wallet.yellow + ' · الأزرق: ' + me.wallet.blue) : ('تم تسجيل الدخول: ' + me.user.email + ' · المحفظة ستُفعّل بعد تجهيز خادم النقاط الآمن.'));
       byId('accountLogout').hidden = false;
     }
   } catch (error) { setStatus('accountStatus', error.message, true); }

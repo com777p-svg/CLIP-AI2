@@ -7,6 +7,7 @@ import {
   CREATED_CLIP_MIN_SECONDS,
   CREATED_CLIP_MAX_SECONDS,
   BLUE_COIN_WATERMARK_PRICES,
+  YELLOW_CREATION_COST,
   getCoinWalletShape,
   getMonthlySubscriberBenefits,
   buildDailyBlueGrant,
@@ -22,11 +23,11 @@ test('yellow and blue currencies remain separate', () => {
   assert.deepEqual(getCoinWalletShape({ yellow: -2, blue: 'not-a-number' }), { yellow: 0, blue: 0 });
 });
 
-test('one yellow coin represents one creation operation for non-subscribers', () => {
-  assert.deepEqual(canCreateClip({ yellowBalance: 1 }), {
-    allowed: true, payment: 'yellow-coin', yellowCoinsToSpend: 1
+test('yellow creation cost for non-subscribers remains unset until approved', () => {
+  assert.equal(YELLOW_CREATION_COST, null);
+  assert.deepEqual(canCreateClip({}), {
+    allowed: false, payment: null, reason: 'yellow-creation-price-not-configured'
   });
-  assert.equal(canCreateClip({ yellowBalance: 0 }).allowed, false);
   assert.equal(CREATED_CLIP_MIN_SECONDS, 10);
   assert.equal(CREATED_CLIP_MAX_SECONDS, 15);
 });

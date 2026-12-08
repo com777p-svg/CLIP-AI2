@@ -9,8 +9,8 @@ export function buildFrameFilter({ width, height, brightness = 0, contrast = 1, 
   if (!Number.isFinite(rawWidth) || !Number.isFinite(rawHeight) || rawWidth < 2 || rawHeight < 2) {
     throw new TypeError("width and height must be finite values of at least 2 pixels.");
   }
-  const w = Math.max(2, Math.round(rawWidth / 2) * 2);
-  const h = Math.max(2, Math.round(rawHeight / 2) * 2);
+  const w = Math.max(2, Math.floor(rawWidth / 2) * 2);
+  const h = Math.max(2, Math.floor(rawHeight / 2) * 2);
   const b = clamp(brightness, 0, -1, 1);
   const c = clamp(contrast, 1, 0, 3);
   const s = clamp(saturation, 1, 0, 3);

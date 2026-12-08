@@ -6,6 +6,7 @@ export {
   controlHealth,
   controlSignUp,
   controlSignIn,
+  controlSignInWithGoogle,
   controlGetMe,
   controlSignOut,
   controlAnalyzeWithAI

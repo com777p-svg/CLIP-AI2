@@ -15,6 +15,10 @@ export async function scanLocalVideoScenes(file, onProgress = () => {}) {
   const worker = new Worker(new URL('./scene-scan.worker.js', import.meta.url), { type: 'module' });
 
   const waitFor = (target, eventName, timeoutMs = 20000) => new Promise((resolve, reject) => {
+    // Metadata/data may already be available before the listener is attached.
+    if (target === video && eventName === 'loadedmetadata' && video.readyState >= 1) return resolve();
+    if (target === video && eventName === 'loadeddata' && video.readyState >= 2) return resolve();
+    if (target === video && video.error) return reject(new Error('تعذر فك ترميز الفيديو على هذا الجهاز.'));
     const timer = setTimeout(() => { cleanup(); reject(new Error('انتهت مهلة قراءة الفيديو.')); }, timeoutMs);
     const cleanup = () => { clearTimeout(timer); target.removeEventListener(eventName, done); target.removeEventListener('error', fail); };
     const done = () => { cleanup(); resolve(); };

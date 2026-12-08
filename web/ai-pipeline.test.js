@@ -39,3 +39,23 @@ test('builds two outputs from one analysis and preserves original audio', () => 
   assert.equal(manifest.outputs[1].audio, 'original');
   assert.equal(manifest.audioPolicy.dubbing, false);
 });
+test('skips malformed candidates instead of aborting the whole ranking', () => {
+  const metrics = { hookStrength: .9, storyClarity: .8 };
+  const result = rankAndSelectClips([
+    { id: 'valid', start: 0, end: 20, metrics },
+    { id: 'bad-range', start: 12, end: 10, metrics },
+    { id: 'bad-metrics', start: 30, end: 50, metrics: {} }
+  ], { minScore: 0, minGapSeconds: 0 });
+  assert.equal(result.selected.length, 1);
+  assert.equal(result.selected[0].id, 'valid');
+  assert.equal(result.rejectedInvalid, 2);
+});
+
+test('honors zero minScore and zero minGap options', () => {
+  const metrics = { hookStrength: .1 };
+  const result = rankAndSelectClips([
+    { id: 'first', start: 0, end: 10, metrics },
+    { id: 'second', start: 10, end: 20, metrics }
+  ], { minScore: 0, minGapSeconds: 0, maxClips: 2 });
+  assert.equal(result.selected.length, 2);
+});

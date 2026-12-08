@@ -16,7 +16,7 @@ test("input validation rejects invalid timestamps and oversized segment arrays",
   assert.throws(() => validateAnalysisInput({ segments: Array.from({ length: 501 }, () => ({ start: 0, end: 1, text: "x" })) }));
   const result = validateAnalysisInput({ segments: [{ start: 0, end: 2, text: "hello" }], scenes: [{ time: 1 }, { time: -1 }] });
   assert.equal(result.segments.length, 1);
-  assert.deepEqual(result.scenes, [{ time: 1 }]);
+  assert.deepEqual(result.scenes, [{ time: 1, visualChangeScore: 0 }]);
 });
 
 test("normalization bounds model output to supplied media timestamps", () => {

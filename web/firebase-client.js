@@ -1,5 +1,5 @@
 import { initializeApp, getApps } from 'firebase/app';
-import { createUserWithEmailAndPassword, getAuth, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { createUserWithEmailAndPassword, getAuth, GoogleAuthProvider, signInWithEmailAndPassword, signInWithPopup, signOut } from 'firebase/auth';
 import { doc, getDoc, getFirestore, serverTimestamp, setDoc } from 'firebase/firestore';
 
 const env = import.meta.env || {};
@@ -54,6 +54,22 @@ export async function controlSignUp(email, password) {
 export async function controlSignIn(email, password) {
   requireFirebase();
   const credential = await signInWithEmailAndPassword(auth, email, password);
+  return { user: credential.user, confirmation_required: false };
+}
+
+export async function controlSignInWithGoogle() {
+  requireFirebase();
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  const credential = await signInWithPopup(auth, provider);
+  const profileRef = doc(db, 'users', credential.user.uid);
+  const profile = await getDoc(profileRef);
+  if (!profile.exists()) {
+    await setDoc(profileRef, {
+      email: credential.user.email || '',
+      createdAt: serverTimestamp()
+    });
+  }
   return { user: credential.user, confirmation_required: false };
 }
 

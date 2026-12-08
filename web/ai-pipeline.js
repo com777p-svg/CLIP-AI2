@@ -129,3 +129,94 @@ export function buildBilingualProjectManifest({ sourceLanguage, transcript, sele
     translationReady: subtitles.translatedTrack.ready
   };
 }
+
+
+/**
+ * Fuses our local transcript/scene signal engine with semantic provider suggestions.
+ * Provider moments remain primary; local signals add corroboration and may surface
+ * strong local-only candidates with an explicit label instead of pretending a
+ * provider reviewed them.
+ */
+export function fuseBrainAnalyses({ localMoments = [], providerMoments = [], maxClips = 12, minGapSeconds = 10 } = {}) {
+  if (!Array.isArray(localMoments) || !Array.isArray(providerMoments)) {
+    throw new TypeError('localMoments and providerMoments must be arrays.');
+  }
+  const local = localMoments.filter(item =>
+    Number.isFinite(Number(item?.start)) && Number.isFinite(Number(item?.end)) &&
+    Number(item.end) > Number(item.start)
+  );
+  const providers = providerMoments.filter(item =>
+    Number.isFinite(Number(item?.start)) && Number.isFinite(Number(item?.end)) &&
+    Number(item.end) > Number(item.start)
+  );
+  const usedLocal = new Set();
+  const fused = providers.map((item, index) => {
+    const start = Number(item.start), end = Number(item.end);
+    let best = null, bestRatio = 0;
+    local.forEach((candidate, localIndex) => {
+      const overlap = Math.max(0, Math.min(end, Number(candidate.end)) - Math.max(start, Number(candidate.start)));
+      const shorter = Math.min(end - start, Number(candidate.end) - Number(candidate.start));
+      const ratio = shorter > 0 ? overlap / shorter : 0;
+      if (ratio > bestRatio) { bestRatio = ratio; best = { candidate, localIndex }; }
+    });
+    const corroborated = Boolean(best && bestRatio >= 0.25);
+    if (corroborated) usedLocal.add(best.localIndex);
+    const localScore = corroborated ? Math.max(0, Math.min(100, Number(best.candidate.score) || 0)) : null;
+    const providerScore = Math.max(0, Math.min(100, (Number(item.confidence) || 0) * 100));
+    const score = corroborated
+      ? Math.round(providerScore * 0.75 + localScore * 0.25)
+      : Math.round(providerScore);
+    const localEvidence = corroborated ? (best.candidate.reason || 'إشارات المحرك المحلي') : '';
+    return {
+      ...item,
+      id: String(item.id || ('hybrid-moment-' + (index + 1))),
+      excerpt: String(item.summary || item.hook || (corroborated ? best.candidate.excerpt : '') || ''),
+      score,
+      providerScore: Math.round(providerScore),
+      localSignalScore: localScore,
+      fusion: corroborated ? 'provider-plus-local' : 'provider-only',
+      reason: [item.reason, localEvidence].filter(Boolean).join(' · '),
+      source: corroborated ? 'hybrid-analysis' : 'provider-analysis'
+    };
+  });
+
+  local.forEach((candidate, index) => {
+    if (usedLocal.has(index)) return;
+    const score = Math.round(Math.max(0, Math.min(100, Number(candidate.score) || 0)) * 0.65);
+    if (score < 45) return;
+    fused.push({
+      ...candidate,
+      id: String(candidate.id || ('local-moment-' + (index + 1))),
+      excerpt: String(candidate.excerpt || ''),
+      score,
+      providerScore: null,
+      localSignalScore: Number(candidate.score) || 0,
+      fusion: 'local-only',
+      source: 'local-signal-only',
+      reason: (candidate.reason || 'إشارات المحرك المحلي') + ' · لم يؤكدها مزود AI'
+    });
+  });
+
+  fused.sort((a, b) => b.score - a.score);
+  const selected = [];
+  const gap = Math.max(0, Number(minGapSeconds) || 0);
+  const limit = Math.max(1, Math.min(30, Number(maxClips) || 12));
+  for (const candidate of fused) {
+    if (selected.some(chosen =>
+      Number(candidate.start) < Number(chosen.end) + gap &&
+      Number(candidate.end) > Number(chosen.start) - gap
+    )) continue;
+    selected.push(candidate);
+    if (selected.length >= limit) break;
+  }
+  return {
+    moments: selected,
+    candidatesEvaluated: fused.length,
+    providerMoments: providers.length,
+    localMoments: local.length,
+    corroboratedMoments: fused.filter(item => item.fusion === 'provider-plus-local').length,
+    localOnlyMoments: fused.filter(item => item.fusion === 'local-only').length,
+    methodology: 'دمج اقتراحات مزود AI مع إشارات CLIP AI المحلية للتفريغ وتغيّر المشاهد، مع تمييز النتائج غير المؤكدة من المزود.',
+    warning: 'النموذج حلّل التفريغ والتوقيتات وإشارات تغيّر المشهد فقط؛ لم يشاهد الفيديو أو يسمع الصوت.'
+  };
+}

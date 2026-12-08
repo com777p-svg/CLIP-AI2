@@ -1,5 +1,5 @@
 import { buildBrainReview, buildCreatorPackageDraft } from './brain-workflow.js';
-import { controlHealth, controlSignIn, controlSignUp, controlGetMe, controlSignOut, controlAnalyzeWithAI } from './control-client.js';
+import { controlHealth, controlSignIn, controlSignInWithGoogle, controlSignUp, controlGetMe, controlSignOut, controlAnalyzeWithAI } from './control-client.js';
 
 const byId = id => document.getElementById(id);
 const brainState = { review: null, packageDraft: null, segments: [], scenes: [] };
@@ -128,6 +128,20 @@ byId('accountForm')?.addEventListener('submit', async event => {
     }
   } catch (error) { setStatus('accountStatus', error.message, true); }
   finally { button.disabled = false; }
+});
+byId('accountGoogleSignIn')?.addEventListener('click', async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    const result = await controlSignInWithGoogle();
+    const me = await controlGetMe();
+    setStatus('accountStatus', 'تم تسجيل الدخول باستخدام Google: ' + (me.user.email || result.user.email || 'حساب Google') + (me.wallet ? (' · الأصفر: ' + me.wallet.yellow + ' · الأزرق: ' + me.wallet.blue) : ' · المحفظة ستُفعّل بعد تجهيز خادم النقاط الآمن.'));
+    byId('accountLogout').hidden = false;
+  } catch (error) {
+    setStatus('accountStatus', error.message || 'تعذر تسجيل الدخول باستخدام Google.', true);
+  } finally {
+    button.disabled = false;
+  }
 });
 byId('accountLogout')?.addEventListener('click', async () => {
   try { await controlSignOut(); setStatus('accountStatus', 'تم إنهاء الجلسة.'); byId('accountLogout').hidden = true; }

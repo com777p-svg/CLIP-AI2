@@ -2,10 +2,14 @@ const PROVIDER_ORDER = ["gemini", "openai", "anthropic"];
 const clean = value => String(value ?? "").trim();
 
 export function getProviderOrder(env = process.env) {
+  const enabledKey = value => {
+    const key = clean(value);
+    return key && !["DISABLED", "NOT_CONFIGURED"].includes(key.toUpperCase()) ? key : "";
+  };
   const configured = {
-    openai: clean(env.OPENAI_API_KEY),
-    anthropic: clean(env.ANTHROPIC_API_KEY),
-    gemini: clean(env.GEMINI_API_KEY)
+    openai: enabledKey(env.OPENAI_API_KEY),
+    anthropic: enabledKey(env.ANTHROPIC_API_KEY),
+    gemini: enabledKey(env.GEMINI_API_KEY)
   };
   const requested = clean(env.CLIPAI_AI_PROVIDER_ORDER).split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
   const order = (requested.length ? requested : PROVIDER_ORDER)

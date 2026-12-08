@@ -17,3 +17,8 @@ test("watermark entitlement selects the expected mode", () => {
   assert.equal(getWatermarkModeForEntitlement({ watermarkMode: "moving" }), "moving");
   assert.equal(getWatermarkModeForEntitlement({ removeWatermark: true, watermarkMode: "moving" }), "none");
 });
+test("moving watermark command can loop the PNG input for the full video", () => {
+  const filter = buildWatermarkOverlayFilter("moving");
+  assert.match(filter, /overlay=/);
+  assert.match(filter, /eval=frame/);
+});

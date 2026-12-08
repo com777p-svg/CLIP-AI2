@@ -1,8 +1,9 @@
 import { buildBrainReview, buildCreatorPackageDraft } from './brain-workflow.js';
+import { fuseBrainAnalyses } from './ai-pipeline.js';
 import { controlHealth, controlSignIn, controlSignInWithGoogle, controlSignUp, controlGetMe, controlSignOut, controlAnalyzeWithAI } from './control-client.js';
 
 const byId = id => document.getElementById(id);
-const brainState = { review: null, packageDraft: null, segments: [], scenes: [] };
+const brainState = { review: null, localReview: null, packageDraft: null, segments: [], scenes: [] };
 const formatTime = value => {
   const seconds = Math.max(0, Math.floor(Number(value) || 0));
   return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
@@ -74,7 +75,7 @@ function downloadPackage() {
 window.addEventListener('clipai:scene-scan-ready', event => {
   brainState.scenes = Array.isArray(event.detail?.scenes) ? event.detail.scenes : [];
   if (brainState.segments.length) {
-    try { brainState.review = buildBrainReview({ segments: brainState.segments, scenes: brainState.scenes, maxClips: 8 }); renderMoments(); setStatus('brainStatus', 'أُعيد ترتيب اللحظات بعد إضافة ' + brainState.scenes.length + ' إشارة تغيّر بصري.'); }
+    try { brainState.localReview = buildBrainReview({ segments: brainState.segments, scenes: brainState.scenes, maxClips: 8 }); brainState.review = brainState.localReview; renderMoments(); setStatus('brainStatus', 'أُعيد ترتيب اللحظات بعد إضافة ' + brainState.scenes.length + ' إشارة تغيّر بصري إلى محرك CLIP AI المحلي.'); }
     catch (error) { setStatus('brainStatus', error.message, true); }
   }
 });
@@ -83,7 +84,8 @@ window.addEventListener('clipai:transcript-ready', event => {
   try {
     brainState.segments = event.detail?.segments || [];
     brainState.scenes = event.detail?.scenes || brainState.scenes;
-    brainState.review = buildBrainReview({ segments: brainState.segments, scenes: brainState.scenes, maxClips: 8 });
+    brainState.localReview = buildBrainReview({ segments: brainState.segments, scenes: brainState.scenes, maxClips: 8 });
+    brainState.review = brainState.localReview;
     brainState.packageDraft = null;
     byId('downloadBrainPackage').disabled = true;
     byId('brainPackage').replaceChildren();
@@ -101,7 +103,7 @@ byId('brainAnalyzeBtn')?.addEventListener('click', () => {
     document.querySelector('[data-tab="editor"]')?.scrollIntoView({ behavior: 'smooth' });
     return;
   }
-  try { brainState.review = buildBrainReview({ segments: brainState.segments, scenes: brainState.scenes, maxClips: 8 }); renderMoments(); setStatus('brainStatus', 'تم تحديث الاقتراحات من ' + brainState.review.sourceSegments + ' مقاطع تفريغ و' + brainState.review.sceneSignals + ' إشارات مشهد. ' + brainState.review.methodology); }
+  try { brainState.localReview = buildBrainReview({ segments: brainState.segments, scenes: brainState.scenes, maxClips: 8 }); brainState.review = brainState.localReview; renderMoments(); setStatus('brainStatus', 'تم تحديث محركنا المحلي من ' + brainState.review.sourceSegments + ' مقاطع تفريغ و' + brainState.review.sceneSignals + ' إشارات مشهد. ' + brainState.review.methodology); }
   catch (error) { setStatus('brainStatus', error.message, true); }
 });
 
@@ -164,23 +166,26 @@ byId('brainAiAnalyzeBtn')?.addEventListener('click', async event => {
   try {
     const segments = brainState.segments.map(s => ({ start: Number(s.start), end: Number(s.end), text: String(s.text || '') }));
     const result = await controlAnalyzeWithAI(segments, brainState.scenes);
-    brainState.review = {
-      moments: result.analysis.moments.map((moment, index) => ({
+    const fusion = fuseBrainAnalyses({
+      localMoments: brainState.localReview?.moments || [],
+      providerMoments: result.analysis.moments.map(moment => ({
         ...moment,
-        excerpt: moment.summary,
-        score: Math.round(moment.confidence * 100),
         reason: moment.reason + ' · ' + result.provider
       })),
-      warning: 'تحليل نموذج AI للنص والتوقيتات فقط؛ لم يشاهد النموذج إطارات الفيديو.',
+      maxClips: 12
+    });
+    brainState.review = {
+      ...fusion,
       sourceSegments: segments.length,
       sceneSignals: brainState.scenes.length,
-      methodology: 'server-side multi-provider AI'
+      methodology: fusion.methodology,
+      warning: fusion.warning
     };
     brainState.packageDraft = null;
     byId('downloadBrainPackage').disabled = true;
     byId('brainPackage').replaceChildren();
     renderMoments();
-    setStatus('brainStatus', 'اكتمل تحليل ' + result.analysis.moments.length + ' لحظات عبر ' + result.provider + ' (' + result.model + '). راجع النتائج قبل اعتمادها.');
+    setStatus('brainStatus', 'اكتمل الدمج: ' + brainState.review.corroboratedMoments + ' لحظات دعمها محركنا المحلي، و' + brainState.review.localOnlyMoments + ' اقتراحات محلية إضافية، عبر ' + result.provider + ' (' + result.model + '). راجع النتائج قبل اعتمادها.');
   } catch (error) {
     setStatus('brainStatus', error.message || 'تعذر تحليل AI.', true);
   } finally {

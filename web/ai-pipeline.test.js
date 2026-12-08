@@ -59,3 +59,33 @@ test('honors zero minScore and zero minGap options', () => {
   ], { minScore: 0, minGapSeconds: 0, maxClips: 2 });
   assert.equal(result.selected.length, 2);
 });
+
+
+import { fuseBrainAnalyses } from './ai-pipeline.js';
+
+test('fuses provider moments with our local transcript and scene signals', () => {
+  const result = fuseBrainAnalyses({
+    localMoments: [
+      { id: 'local-1', start: 10, end: 30, score: 80, excerpt: 'local transcript excerpt', reason: 'transcript cue + scene change' },
+      { id: 'local-2', start: 90, end: 110, score: 90, excerpt: 'another local moment', reason: 'local cue' }
+    ],
+    providerMoments: [
+      { id: 'provider-1', start: 12, end: 28, confidence: 0.8, summary: 'provider summary', reason: 'semantic text analysis' }
+    ],
+    minGapSeconds: 5
+  });
+  assert.equal(result.corroboratedMoments, 1);
+  assert.equal(result.localOnlyMoments, 1);
+  assert.equal(result.moments[0].fusion, 'provider-plus-local');
+  assert.equal(result.moments[0].localSignalScore, 80);
+  assert.ok(result.moments.some(item => item.fusion === 'local-only'));
+});
+
+test('provider-only result remains clearly marked when local engine has no matching moment', () => {
+  const result = fuseBrainAnalyses({
+    localMoments: [],
+    providerMoments: [{ start: 1, end: 8, confidence: 0.7, summary: 'AI summary' }]
+  });
+  assert.equal(result.moments[0].fusion, 'provider-only');
+  assert.equal(result.moments[0].score, 70);
+});

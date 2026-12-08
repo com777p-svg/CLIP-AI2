@@ -73,12 +73,27 @@ export function scoreClipCandidate(candidate) {
 /** Selects diverse moments from worker-detected candidates; it does not detect moments itself. */
 export function rankAndSelectClips(candidates, options = {}) {
   if (!Array.isArray(candidates)) throw new TypeError('candidates must be an array.');
-  const maxClips = Math.max(1, Math.min(50, Number(options.maxClips) || 12));
-  const minScore = Math.max(0, Math.min(100, Number(options.minScore) || 55));
-  const minGapSeconds = Math.max(0, Number(options.minGapSeconds) || 20);
-  const ranked = candidates.map(scoreClipCandidate)
-    .filter((item) => Number(item.end) > Number(item.start))
-    .sort((a, b) => b.editorialScore - a.editorialScore);
+  const maxClipsValue = Number(options.maxClips);
+  const minScoreValue = Number(options.minScore);
+  const minGapValue = Number(options.minGapSeconds);
+  const maxClips = Math.max(1, Math.min(50, Number.isFinite(maxClipsValue) && maxClipsValue > 0 ? Math.floor(maxClipsValue) : 12));
+  const minScore = Math.max(0, Math.min(100, Number.isFinite(minScoreValue) ? minScoreValue : 55));
+  const minGapSeconds = Math.max(0, Number.isFinite(minGapValue) ? minGapValue : 20);
+  const ranked = [];
+  let rejectedInvalid = 0;
+  for (const candidate of candidates) {
+    const start = Number(candidate?.start), end = Number(candidate?.end);
+    if (!candidate || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start) {
+      rejectedInvalid++;
+      continue;
+    }
+    try {
+      ranked.push(scoreClipCandidate(candidate));
+    } catch {
+      rejectedInvalid++;
+    }
+  }
+  ranked.sort((a, b) => b.editorialScore - a.editorialScore);
   const selected = [];
   for (const candidate of ranked) {
     if (candidate.editorialScore < minScore || selected.length >= maxClips) continue;
@@ -90,6 +105,7 @@ export function rankAndSelectClips(candidates, options = {}) {
   }
   return {
     candidatesEvaluated: ranked.length, selected,
+    rejectedInvalid,
     rejectedBelowThreshold: ranked.filter((item) => item.editorialScore < minScore).length,
     scoringNote: 'Editorial potential estimate only; not a prediction or guarantee of reach.'
   };

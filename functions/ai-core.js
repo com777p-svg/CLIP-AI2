@@ -31,8 +31,10 @@ export function validateAnalysisInput(body) {
     throw new Error("التفريغ يحتوي على توقيت أو نص غير صالح.");
   }
   const scenes = Array.isArray(body.scenes)
-    ? body.scenes.slice(0, 300).map(s => ({ time: Number(s?.time) }))
-      .filter(s => Number.isFinite(s.time) && s.time >= 0)
+    ? body.scenes.slice(0, 300).map(s => ({
+        time: Number(s?.time),
+        visualChangeScore: Math.max(0, Math.min(1, Number(s?.visualChangeScore) || 0))
+      })).filter(s => Number.isFinite(s.time) && s.time >= 0)
     : [];
   return { segments, scenes };
 }
@@ -40,7 +42,8 @@ export function validateAnalysisInput(body) {
 export function buildAnalysisPrompt({ segments, scenes }) {
   return [
     "You are CLIP AI Brain, an editorial assistant for finding strong short-form video moments.",
-    "Analyze ONLY the timestamped transcript and sparse scene-change markers below. You have NOT watched the video or heard the audio.",
+    "Analyze ONLY the timestamped transcript and local visual-change measurements below. You have NOT watched the video or heard the audio.",
+    "Scene visualChangeScore is a rough frame-difference signal from CLIP AI local pre-scan, not an object/action/emotion label. Use it only as weak timing context.",
     "Return JSON only: {moments:[{start:number,end:number,hook:string,summary:string,reason:string,confidence:number,signals:string[]}],overallSummary:string,limitations:string[]}.",
     "Find up to 8 self-contained, context-complete moments. Prefer clear hooks, meaningful turns, useful explanations, humor explicitly present in the words, and strong conclusions. Avoid repetition and overlapping ranges.",
     "Never invent actions, visuals, emotions, jokes, dialogue, or facts. Scene markers are edit-change hints only, not evidence of meaning.",

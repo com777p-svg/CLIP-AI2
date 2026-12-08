@@ -60,3 +60,15 @@ test("gateway falls back to the next provider after a provider error", async () 
   assert.equal(result.analysis.moments.length, 1);
   assert.equal(calls.length, 2);
 });
+
+
+test("preserves local visual-change scores for provider context", () => {
+  const result = validateAnalysisInput({
+    segments: [{ start: 0, end: 2, text: "hello" }],
+    scenes: [{ time: 1.5, visualChangeScore: 0.72 }, { time: 2, visualChangeScore: 9 }]
+  });
+  assert.deepEqual(result.scenes, [
+    { time: 1.5, visualChangeScore: 0.72 },
+    { time: 2, visualChangeScore: 1 }
+  ]);
+});

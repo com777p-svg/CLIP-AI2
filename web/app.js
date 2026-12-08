@@ -8,10 +8,11 @@ import { suggestTranscriptMoments } from './transcript-moment-scan.js';
 import { buildDraftClipRanges } from './draft-clip-selection.js';
 import { getFreeExportPlan, FREE_EXPORT_MAX_SECONDS, getCoinBalance } from './export-entitlements.js';
 import { buildWatermarkOverlayFilter } from './watermark-render.js';
+import { buildSrt } from './subtitle-export.js';
 
 
 const $ = (id) => document.getElementById(id);
-const state = { clips: [], selected: null, ffmpeg: null, exporting: false, projectName: 'مشروعي الجديد', pendingProject: null, musicFile: null, musicUrl: null, ffmpegLogs: [], transcriptSuggestions: [], transcriptSourceClipId: null, sceneScanResult: [], sceneScanSourceClipId: null };
+const state = { clips: [], selected: null, ffmpeg: null, exporting: false, projectName: 'مشروعي الجديد', pendingProject: null, musicFile: null, musicUrl: null, ffmpegLogs: [], transcriptSuggestions: [], transcriptSegments: [], transcriptSourceClipId: null, sceneScanResult: [], sceneScanSourceClipId: null };
 const input = $('fileInput'), video = $('videoPreview'), empty = $('emptyState');
 window.addEventListener('clipai:toast', event => toast(event.detail?.message || ''));
 const pointsBalance = $('pointsBalance'); if (pointsBalance) pointsBalance.textContent = '0 كوينز زرقاء';
@@ -86,6 +87,8 @@ async function transcribeSelectedVideo(){
  button.disabled=true;button.textContent='جارٍ التفريغ...';output.hidden=true;output.textContent='';const suggestionBox=$('transcriptSuggestions');if(suggestionBox)suggestionBox.replaceChildren();
  try{
   const result=await transcribeLocalVideo(clip.file,message=>{status.textContent=message});
+  state.transcriptSegments=result.segments;
+  const srtButton=$('downloadSrtBtn');if(srtButton)srtButton.hidden=!state.transcriptSegments.length;
   output.textContent=result.segments.map(s=>'['+fmt(s.start)+'–'+fmt(s.end)+'] '+s.text).join('\n');
   output.hidden=false;
   const suggestions=suggestTranscriptMoments(result.segments);
@@ -112,6 +115,9 @@ function createDraftClipsFromSuggestions(){
  render();selectClip(state.selected);
  toast('أُنشئت '+created.length+' مقاطع أولية. راجعها وعدّل القص قبل التصدير.');
 }
+
+
+function downloadTranscriptSubtitles(){if(!state.transcriptSegments.length){toast('فرّغ الكلام أولاً');return;}try{const srt=buildSrt(state.transcriptSegments);download(new Blob(['\\uFEFF',srt],{type:'application/x-subrip;charset=utf-8'}),($('projectName').value||'clip-ai')+'-subtitles.srt');toast('تم تنزيل ملف الترجمة SRT');}catch(error){toast(error.message||'تعذر إنشاء ملف الترجمة');}}
 
 async function checkLocalDevice(){
  const button=$('checkDeviceBtn'),summary=$('localComputeSummary'),results=$('localComputeResults');
@@ -201,6 +207,7 @@ try{const recovered=JSON.parse(localStorage.getItem('clipai-project-meta')||'nul
 $('checkDeviceBtn')?.addEventListener('click',checkLocalDevice);
 $('scanScenesBtn')?.addEventListener('click',scanSelectedScenes);
 $('transcribeBtn')?.addEventListener('click',transcribeSelectedVideo);
+$('downloadSrtBtn')?.addEventListener('click',downloadTranscriptSubtitles);
 $('createDraftClipsBtn')?.addEventListener('click',createDraftClipsFromSuggestions);
 checkLocalDevice();
 render();

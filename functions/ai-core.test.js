@@ -1,0 +1,62 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { getProviderOrder, validateAnalysisInput, normalizeAnalysis, analyzeWithProviders } from "./ai-core.js";
+
+test("provider order includes only configured providers and removes duplicates", () => {
+  const result = getProviderOrder({
+    GEMINI_API_KEY: "g", OPENAI_API_KEY: "o", ANTHROPIC_API_KEY: "",
+    CLIPAI_AI_PROVIDER_ORDER: "openai,gemini,openai,unknown"
+  });
+  assert.deepEqual(result.order, ["openai", "gemini"]);
+  assert.deepEqual(result.configured, ["gemini", "openai"]);
+});
+
+test("input validation rejects invalid timestamps and oversized segment arrays", () => {
+  assert.throws(() => validateAnalysisInput({ segments: [{ start: 3, end: 2, text: "bad" }] }));
+  assert.throws(() => validateAnalysisInput({ segments: Array.from({ length: 501 }, () => ({ start: 0, end: 1, text: "x" })) }));
+  const result = validateAnalysisInput({ segments: [{ start: 0, end: 2, text: "hello" }], scenes: [{ time: 1 }, { time: -1 }] });
+  assert.equal(result.segments.length, 1);
+  assert.deepEqual(result.scenes, [{ time: 1 }]);
+});
+
+test("normalization bounds model output to supplied media timestamps", () => {
+  const segments = [{ start: 5, end: 20, text: "evidence" }];
+  const result = normalizeAnalysis({ moments: [
+    { start: 7, end: 12, confidence: 1.5, summary: "ok" },
+    { start: 1, end: 4, summary: "outside" }
+  ] }, segments);
+  assert.equal(result.moments.length, 1);
+  assert.equal(result.moments[0].confidence, 1);
+  assert.equal(result.moments[0].source, "provider-analysis");
+});
+
+test("gateway falls back to the next provider after a provider error", async () => {
+  const env = {
+    OPENAI_API_KEY: "openai-test-key",
+    ANTHROPIC_API_KEY: "anthropic-test-key",
+    CLIPAI_AI_PROVIDER_ORDER: "openai,anthropic",
+    ANTHROPIC_MODEL: "claude-test"
+  };
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(String(url));
+    if (String(url).includes("api.openai.com")) {
+      return { ok: false, status: 503, json: async () => ({ error: { message: "temporarily unavailable" } }) };
+    }
+    return {
+      ok: true, status: 200,
+      json: async () => ({ content: [{ type: "text", text: JSON.stringify({
+        moments: [{ start: 1, end: 4, hook: "هوك", summary: "ملخص", reason: "دليل من النص", confidence: 0.8 }],
+        overallSummary: "ملخص عام", limitations: []
+      }) }] })
+    };
+  };
+  const result = await analyzeWithProviders({
+    segments: [{ start: 0, end: 10, text: "transcript evidence" }],
+    scenes: []
+  }, { env, fetchImpl });
+  assert.equal(result.provider, "anthropic");
+  assert.equal(result.fallbackUsed, true);
+  assert.equal(result.analysis.moments.length, 1);
+  assert.equal(calls.length, 2);
+});

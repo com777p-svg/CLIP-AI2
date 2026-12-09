@@ -95,7 +95,7 @@ export async function controlSignOut() {
   await signOut(auth);
 }
 
-export async function controlAnalyzeWithAI(segments, scenes = [], frames = [], localMoments = [], editorialExamples = []) {
+export async function controlAnalyzeWithAI(segments, scenes = [], frames = [], localMoments = [], editorialExamples = [], collectiveGuidance = []) {
   requireFirebase();
   const user = auth.currentUser;
   if (!user) throw new Error('سجّل الدخول أولاً لاستخدام تحليل AI السحابي.');
@@ -105,7 +105,7 @@ export async function controlAnalyzeWithAI(segments, scenes = [], frames = [], l
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-    body: JSON.stringify({ segments, scenes, frames, localMoments, editorialExamples })
+    body: JSON.stringify({ segments, scenes, frames, localMoments, editorialExamples, collectiveGuidance })
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || !payload.ok) throw new Error(payload.error || 'تعذر تحليل الفيديو باستخدام AI.');

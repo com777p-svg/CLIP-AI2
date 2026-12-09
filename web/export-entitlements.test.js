@@ -44,3 +44,21 @@ test('coin balance is never trusted from browser storage before server wallet in
   const fakeStorage = { getItem: () => '999999' };
   assert.equal(getCoinBalance(fakeStorage), 0);
 });
+
+
+test('closed beta allows one watermarked 15-second export without an ad provider', () => {
+  const plan = getFreeExportPlan({ clips, selectedClipId: 'a', betaMode: true });
+  assert.equal(plan.allowed, true);
+  assert.equal(plan.betaMode, true);
+  assert.equal(plan.adRequired, false);
+  assert.equal(plan.adProviderReady, true);
+  assert.equal(plan.watermark, true);
+  assert.equal(plan.clips.length, 1);
+  assert.equal(plan.clips[0].end - plan.clips[0].start, 15);
+});
+
+test('normal free tier still requires an ad outside closed beta', () => {
+  const plan = getFreeExportPlan({ clips, selectedClipId: 'a', betaMode: false });
+  assert.equal(plan.adRequired, true);
+  assert.equal(plan.adProviderReady, false);
+});

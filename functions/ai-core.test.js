@@ -72,3 +72,18 @@ test("preserves local visual-change scores for provider context", () => {
     { time: 2, visualChangeScore: 1 }
   ]);
 });
+
+
+test("validates bounded visual evidence frames", () => {
+  const result = validateAnalysisInput({
+    segments: [{ start: 0, end: 2, text: "hello" }],
+    frames: [{ time: 1, mimeType: "image/jpeg", data: "aGVsbG8=" }]
+  });
+  assert.equal(result.frames.length, 1);
+  assert.equal(result.frames[0].time, 1);
+  const rejected = validateAnalysisInput({
+    segments: [{ start: 0, end: 2, text: "hello" }],
+    frames: [{ time: 1, mimeType: "image/svg+xml", data: "PHN2Zz4=" }]
+  });
+  assert.equal(rejected.frames.length, 0);
+});

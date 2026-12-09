@@ -137,7 +137,7 @@ export function buildBilingualProjectManifest({ sourceLanguage, transcript, sele
  * strong local-only candidates with an explicit label instead of pretending a
  * provider reviewed them.
  */
-export function fuseBrainAnalyses({ localMoments = [], providerMoments = [], maxClips = 12, minGapSeconds = 10 } = {}) {
+export function fuseBrainAnalyses({ localMoments = [], providerMoments = [], maxClips = 12, minGapSeconds = 10, visualFrames = [] } = {}) {
   if (!Array.isArray(localMoments) || !Array.isArray(providerMoments)) {
     throw new TypeError('localMoments and providerMoments must be arrays.');
   }
@@ -217,6 +217,6 @@ export function fuseBrainAnalyses({ localMoments = [], providerMoments = [], max
     corroboratedMoments: fused.filter(item => item.fusion === 'provider-plus-local').length,
     localOnlyMoments: fused.filter(item => item.fusion === 'local-only').length,
     methodology: 'دمج اقتراحات مزود AI مع إشارات CLIP AI المحلية للتفريغ وتغيّر المشاهد، مع تمييز النتائج غير المؤكدة من المزود.',
-    warning: 'النموذج حلّل التفريغ والتوقيتات وإشارات تغيّر المشهد فقط؛ لم يشاهد الفيديو أو يسمع الصوت.'
+    warning: visualFrames.length ? 'حلّل النموذج التفريغ واقتراحات CLIP AI و' + visualFrames.length + ' إطارات ثابتة مختارة؛ لم يشاهد الفيديو كاملًا ولم يسمع الصوت.' : 'حلّل النموذج التفريغ والتوقيتات وإشارات تغيّر المشهد فقط؛ لم تُرسل إليه صور ولم يشاهد الفيديو.'
   };
 }

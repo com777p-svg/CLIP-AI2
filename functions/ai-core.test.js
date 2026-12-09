@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getProviderOrder, validateAnalysisInput, normalizeAnalysis, analyzeWithProviders } from "./ai-core.js";
+import { getProviderOrder, validateAnalysisInput, normalizeAnalysis, analyzeWithProviders, buildAnalysisPrompt } from "./ai-core.js";
 
 test("provider order includes only configured providers and removes duplicates", () => {
   const result = getProviderOrder({
@@ -110,7 +110,6 @@ test("sends attached frame data to a vision-capable Gemini provider", async () =
 
 
 test("passes local CLIP AI candidate moments into the provider prompt", () => {
-  const { validateAnalysisInput, buildAnalysisPrompt } = await import("./ai-core.js");
   const input = validateAnalysisInput({
     segments: [{ start: 0, end: 5, text: "A dramatic turn" }],
     localMoments: [{ start: 1, end: 4, score: 88, excerpt: "dramatic turn", reason: "local signal" }]

@@ -52,6 +52,8 @@ export function validateAnalysisInput(body) {
     note: clean(example?.note).slice(0, 240),
     moments: Array.isArray(example?.moments) ? example.moments.slice(0, 6).map(moment => ({
       excerpt: clean(moment?.excerpt).slice(0, 240),
+      visualEvidence: clean(moment?.visualEvidence).slice(0, 240),
+      localScore: Math.max(0, Math.min(100, Number(moment?.localScore) || 0)),
       duration: Math.max(0, Math.min(600, Number(moment?.end) - Number(moment?.start)))
     })).filter(moment => moment.duration > 0) : [],
     edit: {

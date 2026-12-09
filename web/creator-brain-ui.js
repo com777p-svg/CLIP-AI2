@@ -2,10 +2,10 @@ import { buildBrainReview, buildCreatorPackageDraft } from './brain-workflow.js'
 import { fuseBrainAnalyses } from './ai-pipeline.js';
 import { extractVisualEvidenceFrames } from './visual-evidence.js';
 import { createEditorialExample, applyEditorialLearning, summarizeEditorialExperience } from './editorial-learning.js';
-import { controlHealth, controlSignIn, controlSignInWithGoogle, controlSignUp, controlGetMe, controlSignOut, controlAnalyzeWithAI, controlSubmitCollectiveEditorialFeedback, controlGetCollectiveEditorialGuidance, controlWithdrawCollectiveEditorialParticipation, controlSubmitTrainingVideo } from './control-client.js';
+import { controlHealth, controlSignIn, controlSignInWithGoogle, controlSignUp, controlGetMe, controlSignOut, controlAnalyzeWithAI, controlSubmitCollectiveEditorialFeedback, controlGetCollectiveEditorialGuidance, controlWithdrawCollectiveEditorialParticipation, controlSubmitTrainingVideo, controlPublishVideoViaUploadPost } from './control-client.js';
 
 const byId = id => document.getElementById(id);
-const brainState = { review: null, localReview: null, packageDraft: null, segments: [], scenes: [], pendingExport: null, pendingTrainingMoments: [], editorialGuidance: null };
+const brainState = { review: null, localReview: null, packageDraft: null, segments: [], scenes: [], pendingExport: null, pendingTrainingMoments: [], editorialGuidance: null, pendingPublishBlob: null };
 const FEEDBACK_KEY = 'clipai-editorial-feedback-v1';
 const EDITORIAL_KEY = 'clipai-editorial-examples-v1';
 function readEditorialExamples() { try { const value = JSON.parse(localStorage.getItem(EDITORIAL_KEY) || '[]'); return Array.isArray(value) ? value.slice(-60) : []; } catch { return []; } }
@@ -127,12 +127,35 @@ function downloadPackage() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 window.addEventListener('clipai:export-complete', event => {
+  brainState.pendingPublishBlob = event.detail?.blob instanceof Blob ? event.detail.blob : null;
+  const publishButton = byId('publishWithUploadPost'); if (publishButton) publishButton.disabled = !brainState.pendingPublishBlob;
+  setStatus('uploadPostStatus', brainState.pendingPublishBlob ? 'اكتمل تصدير MP4. راجع الوصف والمنصات ثم اضغط النشر.' : 'لم نستلم ملف MP4 من عملية التصدير؛ أعد التصدير قبل النشر.');
   brainState.pendingExport = event.detail || null;
   brainState.pendingTrainingMoments = selectedTrainingMoments(brainState.pendingExport);
   const panel = byId('editorialLearningPanel'); if (panel) panel.hidden = false;
   setStatus('editorialLearningStatus', 'تم تصدير المونتاج. قيّم النتيجة النهائية الآن؛ سنحفظ اللحظات المختارة وإعدادات القص والألوان والصوت والأبعاد مع تقييمك.');
 });
 byId('saveEditorialLearning')?.addEventListener('click', saveEditorialExample);
+
+byId('publishWithUploadPost')?.addEventListener('click', async event => {
+  const blob = brainState.pendingPublishBlob;
+  if (!(blob instanceof Blob)) { setStatus('uploadPostStatus', 'صدّر MP4 أولاً.', true); return; }
+  const title = byId('uploadPostTitle')?.value.trim() || '';
+  const platforms = [...document.querySelectorAll('input[name="uploadPostPlatform"]:checked')].map(input => input.value);
+  if (!title) { setStatus('uploadPostStatus', 'اكتب وصف المنشور أولاً.', true); return; }
+  if (!platforms.length) { setStatus('uploadPostStatus', 'اختر منصة واحدة على الأقل.', true); return; }
+  if (!window.confirm('سيُرسل الفيديو الآن إلى Upload-Post للنشر على: ' + platforms.join('، ') + '. تأكد من امتلاكك حقوق الفيديو والوصف. هل تريد المتابعة؟')) return;
+  const button = event.currentTarget; button.disabled = true; button.textContent = 'جارٍ الإرسال إلى Upload-Post...';
+  try {
+    const result = await controlPublishVideoViaUploadPost(blob, title, platforms);
+    setStatus('uploadPostStatus', result.message + (result.requestId ? ' رقم الطلب: ' + result.requestId : ''));
+  } catch (error) {
+    setStatus('uploadPostStatus', error.message || 'تعذر النشر عبر Upload-Post.', true);
+  } finally {
+    button.disabled = false; button.textContent = 'انشر آخر فيديو مصدّر عبر Upload-Post';
+  }
+});
+
 
 const TRAINING_UPLOAD_RECEIPT_KEY = 'clipai-training-upload-receipts-v1';
 function readTrainingUploadReceipts() { try { const value = JSON.parse(localStorage.getItem(TRAINING_UPLOAD_RECEIPT_KEY) || '[]'); return Array.isArray(value) ? value.filter(id => typeof id === 'string').slice(-20) : []; } catch { return []; } }

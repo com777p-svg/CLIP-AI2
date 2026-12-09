@@ -118,3 +118,20 @@ test("passes local CLIP AI candidate moments into the provider prompt", () => {
   assert.match(prompt, /LOCAL CLIP AI CANDIDATES/);
   assert.match(prompt, /dramatic turn/);
 });
+
+
+test("validates and includes user-rated editorial examples in the provider prompt", () => {
+  const input = validateAnalysisInput({
+    segments: [{ start: 0, end: 5, text: "A dramatic turn" }],
+    editorialExamples: [{
+      rating: "strong",
+      note: "good pacing",
+      moments: [{ excerpt: "dramatic turn", duration: 18 }],
+      edit: { aspectRatio: "9:16", framing: "cover", fps: 30, hasMusic: true }
+    }]
+  });
+  assert.equal(input.editorialExamples.length, 1);
+  const prompt = buildAnalysisPrompt(input);
+  assert.match(prompt, /USER-RATED EDITORIAL EXAMPLES/);
+  assert.match(prompt, /good pacing/);
+});

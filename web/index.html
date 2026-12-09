@@ -72,6 +72,19 @@
               </section>
               <small class="feature-disclaimer">يمكن تشغيل التحليل المحلي الاستدلالي أو تحليل AI السحابي. بدون موافقتك يرسل التحليل النص والتوقيتات فقط. عند تفعيل الموافقة، تُرسل حتى 6 صور ثابتة صغيرة مع النص؛ لا يُرفع الفيديو أو الصوت كاملًا. يلزم تسجيل الدخول وإعداد مفاتيح المزوّد في الخادم.</small>
             </section>
+            <section class="dashboard-card" id="uploadPostPanel">
+              <div class="dashboard-card-heading"><div><span class="eyebrow">UPLOAD-POST</span><h3>النشر التلقائي</h3></div><span class="feature-tag">بعد التصدير</span></div>
+              <p>بعد تصدير MP4، اختر الحسابات المتصلة واكتب وصف المنشور. يرسل CLIP AI الملف إلى Upload-Post من خلال الخادم، ولا يكشف مفتاح API للمتصفح.</p>
+              <label for="uploadPostTitle">وصف المنشور</label>
+              <textarea id="uploadPostTitle" rows="3" maxlength="2000" placeholder="اكتب وصفًا مناسبًا للمقطع..."></textarea>
+              <div class="brain-actions">
+                <label class="visual-consent"><input type="checkbox" name="uploadPostPlatform" value="tiktok" checked> TikTok</label>
+                <label class="visual-consent"><input type="checkbox" name="uploadPostPlatform" value="instagram" checked> Instagram Reels</label>
+                <label class="visual-consent"><input type="checkbox" name="uploadPostPlatform" value="facebook" checked> Facebook</label>
+              </div>
+              <button class="primary-btn" id="publishWithUploadPost" type="button" disabled>انشر آخر فيديو مصدّر عبر Upload-Post</button>
+              <p class="dashboard-status" id="uploadPostStatus" role="status">صدّر فيديو MP4 أولاً لتفعيل النشر. يجب إضافة مفتاح Upload-Post إلى Firebase Functions قبل أول نشر.</p>
+            </section>
             <section class="dashboard-card account-card" id="accountPanel">
               <div class="dashboard-card-heading"><div><span class="eyebrow">CONTROL SERVER</span><h3>الحساب والمحفظة</h3></div><span class="account-lock">●</span></div>
               <p>تسجيل الحساب والمحفظة عبر خادم آمن. لا تُحفظ كلمة المرور أو رموز الدخول في ملفات المشروع.</p>

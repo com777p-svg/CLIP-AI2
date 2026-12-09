@@ -72,10 +72,23 @@ export function validateAnalysisInput(body) {
       clipRanges: Array.isArray(example?.edit?.clipRanges) ? example.edit.clipRanges.slice(0, 12).map(clip => ({ order: Math.max(1, Math.min(12, Number(clip.order) || 1)), duration: Math.max(0, Math.min(600, Number(clip.end) - Number(clip.start))) })).filter(clip => clip.duration > 0) : []
     }
   })).filter(example => example.moments.length) : [];
-  return { segments, scenes, frames, localMoments, editorialExamples };
+  const collectiveGuidance = Array.isArray(body.collectiveGuidance) ? body.collectiveGuidance.slice(0, 30).map(pattern => ({
+    pattern: clean(pattern?.pattern).slice(0, 100),
+    sampleCount: Math.max(0, Math.min(1000000, Number(pattern?.sampleCount) || 0)),
+    strongRate: Math.max(0, Math.min(1, Number(pattern?.strongRate) || 0)),
+    weakRate: Math.max(0, Math.min(1, Number(pattern?.weakRate) || 0)),
+    preferred: {
+      averageClipDuration: Math.max(0, Math.min(600, Number(pattern?.preferred?.averageClipDuration) || 0)),
+      brightness: Math.max(-1, Math.min(1, Number(pattern?.preferred?.brightness) || 0)),
+      contrast: Math.max(0, Math.min(3, Number(pattern?.preferred?.contrast) || 1)),
+      saturation: Math.max(0, Math.min(3, Number(pattern?.preferred?.saturation) || 1)),
+      musicVolume: Math.max(0, Math.min(1, Number(pattern?.preferred?.musicVolume) || 0))
+    }
+  })).filter(pattern => pattern.pattern && pattern.sampleCount > 0) : [];
+  return { segments, scenes, frames, localMoments, editorialExamples, collectiveGuidance };
 }
 
-export function buildAnalysisPrompt({ segments, scenes, frames = [], localMoments = [], editorialExamples = [] }) {
+export function buildAnalysisPrompt({ segments, scenes, frames = [], localMoments = [], editorialExamples = [], collectiveGuidance = [] }) {
   return [
     "You are CLIP AI Brain, an editorial assistant for finding strong short-form video moments.",
     "Analyze the timestamped transcript and local visual-change measurements. If supplied, inspect the attached still frames as visual evidence. You have NOT heard the audio; transcript is the only speech evidence.",
@@ -91,6 +104,7 @@ export function buildAnalysisPrompt({ segments, scenes, frames = [], localMoment
     "SCENE MARKERS: " + JSON.stringify(scenes),
     "LOCAL CLIP AI CANDIDATES: " + JSON.stringify(localMoments),
     "USER-RATED EDITORIAL EXAMPLES: " + JSON.stringify(editorialExamples),
+    "ANONYMIZED COLLECTIVE EDITORIAL PATTERNS: Use only as weak population-level priors. A pattern with few samples is uncertain; never treat it as a universal rule. " + JSON.stringify(collectiveGuidance),
     "ATTACHED FRAME TIMESTAMPS (images attached separately): " + JSON.stringify(frames.map(frame => ({ time: frame.time })))
   ].join("\n\n");
 }
@@ -190,12 +204,12 @@ async function callProvider(provider, prompt, env, fetchImpl, frames = []) {
   return { data: extractJson(text), model };
 }
 
-export async function analyzeWithProviders({ segments, scenes, frames = [], localMoments = [], editorialExamples = [] }, options = {}) {
+export async function analyzeWithProviders({ segments, scenes, frames = [], localMoments = [], editorialExamples = [], collectiveGuidance = [] }, options = {}) {
   const env = options.env || process.env;
   const fetchImpl = options.fetchImpl || fetch;
   const { order, configured } = getProviderOrder(env);
   if (!order.length) throw new Error("لم يتم إعداد أي مفتاح API لمزود AI في الخادم.");
-  const prompt = buildAnalysisPrompt({ segments, scenes, frames, localMoments, editorialExamples });
+  const prompt = buildAnalysisPrompt({ segments, scenes, frames, localMoments, editorialExamples, collectiveGuidance });
   const failures = [];
   for (const provider of order) {
     try {

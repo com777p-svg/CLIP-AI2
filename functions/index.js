@@ -1,10 +1,12 @@
 import { initializeApp, getApps } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 import { defineSecret } from "firebase-functions/params";
 import { onRequest } from "firebase-functions/v2/https";
 import { analyzeWithProviders, validateAnalysisInput } from "./ai-core.js";
 import { normalizeCollectiveFeedback, collectiveBucketUpdate, presentCollectiveGuidance } from "./collective-learning.js";
+import { normalizeTrainingUploadRequest, TRAINING_CONSENT_VERSION } from "./training-dataset.js";
 
 if (!getApps().length) initializeApp();
 const db = getFirestore();
@@ -235,5 +237,119 @@ export const withdrawCollectiveEditorialParticipation = onRequest({
     return json(res, 200, { ok: true, withdrawn: snapshot.size });
   } catch {
     return json(res, 500, { ok: false, error: "تعذر حذف مساهماتك من التعلم الجماعي." });
+  }
+});
+
+
+// Raw-video training intake is isolated from normal editing and AI-provider requests.
+// Uploaded files remain private and pending human review; this endpoint does not train model weights.
+export const createTrainingVideoUpload = onRequest({
+  region: "us-central1",
+  timeoutSeconds: 30,
+  memory: "256MiB",
+  cors: true
+}, async (req, res) => {
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  if (req.method !== "POST") return json(res, 405, { ok: false, error: "Method not allowed." });
+  let user;
+  try { user = await verifyRequestUser(req); }
+  catch { return json(res, 401, { ok: false, error: "سجّل الدخول أولاً لإرسال فيديو تدريب." }); }
+
+  let input;
+  try { input = normalizeTrainingUploadRequest(req.body); }
+  catch (error) { return json(res, 400, { ok: false, error: String(error.message || "بيانات التدريب غير صالحة.") }); }
+
+  try {
+    const bucket = getStorage().bucket();
+    if (!bucket.name) throw new Error("لم يتم إعداد Firebase Storage لهذا المشروع.");
+    const ref = db.collection("_clipAiTrainingUploads").doc();
+    const extension = input.contentType === "video/mp4" ? "mp4" : input.contentType === "video/webm" ? "webm" : "mov";
+    const objectPath = "training-inbox/" + user.uid + "/" + ref.id + "/source." + extension;
+    const file = bucket.file(objectPath);
+    const [uploadUrl] = await file.getSignedUrl({
+      version: "v4",
+      action: "write",
+      expires: Date.now() + 15 * 60 * 1000,
+      contentType: input.contentType
+    });
+    await ref.set({
+      uid: user.uid,
+      objectPath,
+      contentType: input.contentType,
+      expectedSizeBytes: input.sizeBytes,
+      consentVersion: TRAINING_CONSENT_VERSION,
+      rightsConfirmed: true,
+      consentedAt: FieldValue.serverTimestamp(),
+      status: "awaiting-upload",
+      reviewStatus: "pending-human-review",
+      createdAt: FieldValue.serverTimestamp(),
+      retentionDays: 30
+    });
+    return json(res, 200, { ok: true, uploadId: ref.id, uploadUrl, objectPath, expiresInSeconds: 900 });
+  } catch (error) {
+    return json(res, 500, { ok: false, error: String(error.message || "تعذر تجهيز رفع فيديو التدريب. تأكد من إعداد Firebase Storage.") });
+  }
+});
+
+export const confirmTrainingVideoUpload = onRequest({
+  region: "us-central1",
+  timeoutSeconds: 30,
+  memory: "256MiB",
+  cors: true
+}, async (req, res) => {
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  if (req.method !== "POST") return json(res, 405, { ok: false, error: "Method not allowed." });
+  let user;
+  try { user = await verifyRequestUser(req); }
+  catch { return json(res, 401, { ok: false, error: "سجّل الدخول أولاً." }); }
+  const uploadId = String(req.body?.uploadId || "").trim();
+  if (!/^[A-Za-z0-9_-]{10,150}$/.test(uploadId)) return json(res, 400, { ok: false, error: "رقم الرفع غير صالح." });
+  try {
+    const ref = db.collection("_clipAiTrainingUploads").doc(uploadId);
+    const snapshot = await ref.get();
+    if (!snapshot.exists || snapshot.data().uid !== user.uid) return json(res, 404, { ok: false, error: "لم نعثر على طلب الرفع." });
+    const record = snapshot.data();
+    if (record.status === "uploaded") return json(res, 200, { ok: true, status: record.reviewStatus });
+    if (record.status !== "awaiting-upload") return json(res, 409, { ok: false, error: "حالة الرفع لا تسمح بالتأكيد." });
+    const file = getStorage().bucket().file(record.objectPath);
+    const [exists] = await file.exists();
+    if (!exists) return json(res, 409, { ok: false, error: "لم يصل الفيديو إلى التخزين بعد." });
+    const [metadata] = await file.getMetadata();
+    const actualSize = Number(metadata.size) || 0;
+    if (actualSize !== Number(record.expectedSizeBytes) || actualSize > 250 * 1024 * 1024 || metadata.contentType !== record.contentType) {
+      await file.delete({ ignoreNotFound: true }).catch(() => {});
+      await ref.delete();
+      return json(res, 400, { ok: false, error: "حجم أو نوع الملف المرفوع لا يطابق الطلب؛ حُذف الملف." });
+    }
+    await ref.update({ status: "uploaded", uploadedAt: FieldValue.serverTimestamp(), actualSizeBytes: actualSize });
+    return json(res, 200, { ok: true, status: "pending-human-review", message: "وصل الفيديو إلى مساحة التدريب الخاصة وينتظر المراجعة؛ لم يبدأ تدريب النموذج بعد." });
+  } catch (error) {
+    return json(res, 500, { ok: false, error: String(error.message || "تعذر تأكيد رفع الفيديو.") });
+  }
+});
+
+export const withdrawTrainingVideo = onRequest({
+  region: "us-central1",
+  timeoutSeconds: 60,
+  memory: "256MiB",
+  cors: true
+}, async (req, res) => {
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  if (req.method !== "POST") return json(res, 405, { ok: false, error: "Method not allowed." });
+  let user;
+  try { user = await verifyRequestUser(req); }
+  catch { return json(res, 401, { ok: false, error: "سجّل الدخول أولاً." }); }
+  const uploadId = String(req.body?.uploadId || "").trim();
+  if (!/^[A-Za-z0-9_-]{10,150}$/.test(uploadId)) return json(res, 400, { ok: false, error: "رقم الرفع غير صالح." });
+  try {
+    const ref = db.collection("_clipAiTrainingUploads").doc(uploadId);
+    const snapshot = await ref.get();
+    if (!snapshot.exists || snapshot.data().uid !== user.uid) return json(res, 404, { ok: false, error: "لم نعثر على فيديو التدريب." });
+    const record = snapshot.data();
+    if (record.objectPath) await getStorage().bucket().file(record.objectPath).delete({ ignoreNotFound: true });
+    await ref.delete();
+    return json(res, 200, { ok: true, withdrawn: true });
+  } catch (error) {
+    return json(res, 500, { ok: false, error: String(error.message || "تعذر حذف فيديو التدريب.") });
   }
 });

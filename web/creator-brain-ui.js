@@ -5,7 +5,7 @@ import { createEditorialExample, applyEditorialLearning, summarizeEditorialExper
 import { controlHealth, controlSignIn, controlSignInWithGoogle, controlSignUp, controlGetMe, controlSignOut, controlAnalyzeWithAI } from './control-client.js';
 
 const byId = id => document.getElementById(id);
-const brainState = { review: null, localReview: null, packageDraft: null, segments: [], scenes: [], pendingExport: null, pendingTrainingMoments: [] };
+const brainState = { review: null, localReview: null, packageDraft: null, segments: [], scenes: [], pendingExport: null, pendingTrainingMoments: [], editorialGuidance: null };
 const FEEDBACK_KEY = 'clipai-editorial-feedback-v1';
 const EDITORIAL_KEY = 'clipai-editorial-examples-v1';
 function readEditorialExamples() { try { const value = JSON.parse(localStorage.getItem(EDITORIAL_KEY) || '[]'); return Array.isArray(value) ? value.slice(-60) : []; } catch { return []; } }
@@ -56,6 +56,7 @@ function setStatus(id, message, bad = false) {
   const node = byId(id); if (!node) return;
   node.textContent = message; node.dataset.state = bad ? 'error' : 'ok';
 }
+function renderEditorialGuidance(guidance) { const host = byId('editorialGuidance'); if (!host) return; host.replaceChildren(); if (!guidance || !Object.values(guidance).some(Boolean)) { host.textContent = 'ستظهر هنا توصيات الهوك والإيقاع وترتيب اللقطات والتأطير والترجمة والصوت بعد التحليل السحابي.'; return; } const labels = { hookStrategy: 'بداية المقطع والهوك', pacing: 'الإيقاع والسرعة', sequence: 'ترتيب اللقطات', framing: 'الأبعاد والتأطير', subtitles: 'الترجمة المكتوبة', audio: 'الصوت', effects: 'الألوان والمؤثرات' }; for (const [key, label] of Object.entries(labels)) { if (!guidance[key]) continue; const row = document.createElement('p'); const title = document.createElement('b'); title.textContent = label + ': '; const value = document.createElement('span'); value.textContent = guidance[key]; row.append(title, value); host.append(row); } }
 function renderMoments() {
   const host = byId('brainMoments'); if (!host) return;
   host.replaceChildren();
@@ -237,6 +238,8 @@ byId('brainAiAnalyzeBtn')?.addEventListener('click', async event => {
       maxClips: 12,
       visualFrames
     });
+    brainState.editorialGuidance = result.analysis.editorialGuidance || null;
+    renderEditorialGuidance(brainState.editorialGuidance);
     brainState.review = {
       ...fusion,
       sourceSegments: segments.length,

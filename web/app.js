@@ -16,6 +16,18 @@ const $ = (id) => document.getElementById(id);
 const state = { clips: [], selected: null, ffmpeg: null, exporting: false, projectName: 'مشروعي الجديد', pendingProject: null, musicFile: null, musicUrl: null, ffmpegLogs: [], transcriptSuggestions: [], transcriptSegments: [], transcriptSourceClipId: null, sceneScanResult: [], sceneScanSourceClipId: null };
 const input = $('fileInput'), video = $('videoPreview'), empty = $('emptyState');
 window.addEventListener('clipai:toast', event => toast(event.detail?.message || ''));
+window.addEventListener('clipai:apply-learned-style', event => {
+ const style=event.detail||{};
+ if(style.preferredAspectRatio&&['9:16','16:9','1:1'].includes(style.preferredAspectRatio))$('aspectSelect').value=style.preferredAspectRatio;
+ if(style.preferredFraming&&$('framingSelect'))$('framingSelect').value=style.preferredFraming;
+ if(Number.isFinite(Number(style.preferredFps)))$('fpsSelect').value=String(style.preferredFps);
+ if(Number.isFinite(Number(style.averageQuality)))$('qualitySelect').value=String(style.averageQuality);
+ if(Number.isFinite(Number(style.averageBrightness)))$('brightness').value=String(style.averageBrightness);
+ if(Number.isFinite(Number(style.averageContrast)))$('contrast').value=String(style.averageContrast);
+ if(Number.isFinite(Number(style.averageSaturation)))$('saturation').value=String(style.averageSaturation);
+ if(Number.isFinite(Number(style.averageMusicVolume)))$('musicVolume').value=String(style.averageMusicVolume);
+ $('ratioLabel').textContent=$('aspectSelect').value;applyEffects();persist();toast('تم تطبيق أسلوب المونتاج المستنتج من أمثلتك الناجحة.');
+});
 const pointsBalance = $('pointsBalance'); if (pointsBalance) pointsBalance.textContent = '0 كوينز زرقاء';
 const creatorCoinBalance = $('creatorCoinBalance'); if (creatorCoinBalance) creatorCoinBalance.textContent = String(getCoinBalance());
 const urlInput = $('videoUrlInput'), inspectUrlBtn = $('inspectUrlBtn'), urlImportStatus = $('urlImportStatus');

@@ -1,0 +1,18 @@
+[
+  {
+    "origin": [
+      "https://YOUR-CLIPAI-DOMAIN.example",
+      "http://localhost:5173"
+    ],
+    "method": [
+      "GET",
+      "PUT",
+      "HEAD"
+    ],
+    "responseHeader": [
+      "Content-Type",
+      "x-goog-resumable"
+    ],
+    "maxAgeSeconds": 3600
+  }
+]

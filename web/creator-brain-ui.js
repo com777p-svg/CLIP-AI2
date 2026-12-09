@@ -2,7 +2,7 @@ import { buildBrainReview, buildCreatorPackageDraft } from './brain-workflow.js'
 import { fuseBrainAnalyses } from './ai-pipeline.js';
 import { extractVisualEvidenceFrames } from './visual-evidence.js';
 import { createEditorialExample, applyEditorialLearning, summarizeEditorialExperience } from './editorial-learning.js';
-import { controlHealth, controlSignIn, controlSignInWithGoogle, controlSignUp, controlGetMe, controlSignOut, controlAnalyzeWithAI, controlSubmitCollectiveEditorialFeedback, controlGetCollectiveEditorialGuidance, controlWithdrawCollectiveEditorialParticipation } from './control-client.js';
+import { controlHealth, controlSignIn, controlSignInWithGoogle, controlSignUp, controlGetMe, controlSignOut, controlAnalyzeWithAI, controlSubmitCollectiveEditorialFeedback, controlGetCollectiveEditorialGuidance, controlWithdrawCollectiveEditorialParticipation, controlSubmitTrainingVideo } from './control-client.js';
 
 const byId = id => document.getElementById(id);
 const brainState = { review: null, localReview: null, packageDraft: null, segments: [], scenes: [], pendingExport: null, pendingTrainingMoments: [], editorialGuidance: null };
@@ -133,6 +133,39 @@ window.addEventListener('clipai:export-complete', event => {
   setStatus('editorialLearningStatus', 'تم تصدير المونتاج. قيّم النتيجة النهائية الآن؛ سنحفظ اللحظات المختارة وإعدادات القص والألوان والصوت والأبعاد مع تقييمك.');
 });
 byId('saveEditorialLearning')?.addEventListener('click', saveEditorialExample);
+
+byId('submitTrainingVideo')?.addEventListener('click', () => {
+  if (byId('trainingVideoConsent')?.checked !== true) {
+    setStatus('trainingUploadStatus', 'فعّل موافقة التدريب الاختيارية أولاً.', true);
+    return;
+  }
+  const approved = window.confirm('سيُرفع الفيديو الأصلي الذي اخترته إلى مساحة تخزين خاصة في CLIP AI. سيُستخدم لمراجعة إمكانية إدخاله في بيانات تدريب نموذجنا، وليس لتدريب الأوزان تلقائيًا. يمكنك طلب حذفه قبل إدخاله في مجموعة تدريب معتمدة. هل تؤكد الرفع وامتلاكك الأذونات اللازمة؟');
+  if (!approved) return;
+  setStatus('trainingUploadStatus', 'جارٍ تجهيز رفع آمن للفيديو...');
+  window.dispatchEvent(new CustomEvent('clipai:request-training-upload'));
+});
+
+window.addEventListener('clipai:training-source-ready', async event => {
+  if (event.detail?.error) {
+    setStatus('trainingUploadStatus', event.detail.error, true);
+    return;
+  }
+  const file = event.detail?.file;
+  if (!(file instanceof File)) {
+    setStatus('trainingUploadStatus', 'لم يتم العثور على ملف فيديو صالح في الخط الزمني.', true);
+    return;
+  }
+  const button = byId('submitTrainingVideo');
+  if (button) button.disabled = true;
+  try {
+    const result = await controlSubmitTrainingVideo(file);
+    setStatus('trainingUploadStatus', result.message || 'وصل الفيديو إلى مساحة التدريب الخاصة وينتظر المراجعة البشرية. لم يبدأ تدريب النموذج بعد.');
+  } catch (error) {
+    setStatus('trainingUploadStatus', error.message || 'تعذر رفع فيديو التدريب.', true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+});
 
 byId('withdrawCollectiveLearning')?.addEventListener('click', async event => {
   if (!window.confirm('سيتم إيقاف المشاركة الجماعية وحذف المساهمات التي أرسلتها سابقًا من إحصاءات التعلم. هل تريد المتابعة؟')) return;

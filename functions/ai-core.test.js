@@ -144,3 +144,13 @@ test("keeps clip order and pacing from editorial examples", () => {
   });
   assert.deepEqual(input.editorialExamples[0].edit.clipRanges, [{ order: 1, duration: 8 }, { order: 2, duration: 12 }]);
 });
+
+
+test("normalizes practical editorial guidance separately from selected moments", () => {
+  const result = normalizeAnalysis({
+    moments: [{ start: 1, end: 3, hook: "hook", summary: "summary", confidence: 0.8 }],
+    editorialGuidance: { pacing: "احذف التوقفات الطويلة", framing: "قص عمودي مع إبقاء العنصر المهم" }
+  }, [{ start: 0, end: 5, text: "hello" }]);
+  assert.equal(result.editorialGuidance.pacing, "احذف التوقفات الطويلة");
+  assert.equal(result.editorialGuidance.framing, "قص عمودي مع إبقاء العنصر المهم");
+});

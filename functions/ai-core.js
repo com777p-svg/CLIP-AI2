@@ -61,7 +61,8 @@ export function validateAnalysisInput(body) {
       brightness: Math.max(-1, Math.min(1, Number(example?.edit?.brightness) || 0)),
       contrast: Math.max(0, Math.min(3, Number(example?.edit?.contrast) || 1)),
       saturation: Math.max(0, Math.min(3, Number(example?.edit?.saturation) || 1)),
-      hasMusic: Boolean(example?.edit?.hasMusic)
+      hasMusic: Boolean(example?.edit?.hasMusic),
+      clipRanges: Array.isArray(example?.edit?.clipRanges) ? example.edit.clipRanges.slice(0, 12).map(clip => ({ order: Math.max(1, Math.min(12, Number(clip.order) || 1)), duration: Math.max(0, Math.min(600, Number(clip.end) - Number(clip.start))) })).filter(clip => clip.duration > 0) : []
     }
   })).filter(example => example.moments.length) : [];
   return { segments, scenes, frames, localMoments, editorialExamples };

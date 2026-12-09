@@ -7,7 +7,24 @@ const byId = id => document.getElementById(id);
 const brainState = { review: null, localReview: null, packageDraft: null, segments: [], scenes: [] };
 const FEEDBACK_KEY = 'clipai-editorial-feedback-v1';
 function readFeedback() { try { const value = JSON.parse(localStorage.getItem(FEEDBACK_KEY) || '[]'); return Array.isArray(value) ? value.slice(-100) : []; } catch { return []; } }
-function learnFromFeedback(moments) { const feedback = readFeedback(); return moments.map(moment => { const match = feedback.filter(item => Math.abs(Number(item.start) - Number(moment.start)) <= 12 && Math.abs(Number(item.end) - Number(moment.end)) <= 18).at(-1); if (!match) return moment; const adjustment = match.decision === 'approved' ? 8 : -18; return { ...moment, score: Math.max(0, Math.min(100, Number(moment.score || 0) + adjustment)), feedbackSignal: match.decision, feedbackAdjustment: adjustment }; }); }
+function learnFromFeedback(moments) {
+  const feedback = readFeedback();
+  const tokens = value => new Set(String(value || '').toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ' ').split(/\\s+/).filter(word => word.length > 2));
+  return moments.map(moment => {
+    const currentTokens = tokens(moment.excerpt || moment.summary || moment.hook);
+    const candidates = feedback.map(item => {
+      const pastTokens = tokens(item.excerpt);
+      const common = [...currentTokens].filter(word => pastTokens.has(word)).length;
+      const similarity = common / Math.max(1, Math.min(currentTokens.size, pastTokens.size));
+      const sameRange = Math.abs(Number(item.start) - Number(moment.start)) <= 12 && Math.abs(Number(item.end) - Number(moment.end)) <= 18;
+      return { ...item, similarity, matched: sameRange || (similarity >= 0.45 && common >= 2) };
+    }).filter(item => item.matched).sort((a, b) => Number(b.at || 0) - Number(a.at || 0));
+    const match = candidates.at(-1);
+    if (!match) return moment;
+    const adjustment = match.decision === 'approved' ? 8 : -18;
+    return { ...moment, score: Math.max(0, Math.min(100, Number(moment.score || 0) + adjustment)), feedbackSignal: match.decision, feedbackAdjustment: adjustment };
+  });
+}
 const formatTime = value => {
   const seconds = Math.max(0, Math.floor(Number(value) || 0));
   return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');

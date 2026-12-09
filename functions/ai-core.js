@@ -77,7 +77,7 @@ export function buildAnalysisPrompt({ segments, scenes, frames = [], localMoment
     "Use CLIP AI local candidate moments below as proposals and weak priors, not unquestionable truth. Re-evaluate them against transcript and attached images; improve boundaries, merge duplicates, and add strong missed moments. Find up to 8 self-contained, context-complete moments. Prefer clear hooks, meaningful turns, useful explanations, humor explicitly present in the words, and strong conclusions.",
     "EDITORIAL EXPERIENCE: The following are user-rated examples from previous completed edits. Learn patterns from strong vs weak examples, including selected moment characteristics, pacing/duration, aspect ratio, framing, color and music choices. Apply these as soft preferences, not rigid rules. Do not claim engagement or view metrics unless explicitly supplied.",
     "Use attached still frames to describe only visible subjects, actions, setting and visual context. Do not infer audio or events between frames. Never invent anything unsupported by transcript or images. Scene markers alone are not visual proof.",
-    "Each reason must refer to evidence in the supplied transcript. Keep every timestamp within the transcript's overall time range. Confidence must be between 0 and 1.",
+    "Each reason must refer to evidence in the supplied transcript or attached still frames; identify which kind of evidence supports the claim. Keep every timestamp within the transcript's overall time range. Confidence must be between 0 and 1.",
     "Write hook, summary, reason, overallSummary and limitations in Arabic. Preserve any quoted source text in its original language.",
     "TRANSCRIPT: " + JSON.stringify(segments),
     "SCENE MARKERS: " + JSON.stringify(scenes),

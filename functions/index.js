@@ -322,7 +322,7 @@ export const confirmTrainingVideoUpload = onRequest({
       return json(res, 400, { ok: false, error: "حجم أو نوع الملف المرفوع لا يطابق الطلب؛ حُذف الملف." });
     }
     await ref.update({ status: "uploaded", uploadedAt: FieldValue.serverTimestamp(), actualSizeBytes: actualSize });
-    return json(res, 200, { ok: true, status: "pending-human-review", message: "وصل الفيديو إلى مساحة التدريب الخاصة وينتظر المراجعة؛ لم يبدأ تدريب النموذج بعد." });
+    return json(res, 200, { ok: true, uploadId, status: "pending-human-review", message: "وصل الفيديو إلى مساحة التدريب الخاصة وينتظر المراجعة؛ لم يبدأ تدريب النموذج بعد." });
   } catch (error) {
     return json(res, 500, { ok: false, error: String(error.message || "تعذر تأكيد رفع الفيديو.") });
   }

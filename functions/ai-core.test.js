@@ -107,3 +107,15 @@ test("sends attached frame data to a vision-capable Gemini provider", async () =
   assert.equal(sentBody.contents[0].parts[1].inline_data.mime_type, "image/jpeg");
   assert.equal(result.analysis.moments[0].visualEvidence, "شخص أمام شاشة");
 });
+
+
+test("passes local CLIP AI candidate moments into the provider prompt", () => {
+  const { validateAnalysisInput, buildAnalysisPrompt } = await import("./ai-core.js");
+  const input = validateAnalysisInput({
+    segments: [{ start: 0, end: 5, text: "A dramatic turn" }],
+    localMoments: [{ start: 1, end: 4, score: 88, excerpt: "dramatic turn", reason: "local signal" }]
+  });
+  const prompt = buildAnalysisPrompt(input);
+  assert.match(prompt, /LOCAL CLIP AI CANDIDATES/);
+  assert.match(prompt, /dramatic turn/);
+});

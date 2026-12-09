@@ -9,5 +9,7 @@ export {
   controlSignInWithGoogle,
   controlGetMe,
   controlSignOut,
-  controlAnalyzeWithAI
+  controlAnalyzeWithAI,
+  controlSubmitCollectiveEditorialFeedback,
+  controlGetCollectiveEditorialGuidance
 } from './firebase-client.js';

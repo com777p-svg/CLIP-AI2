@@ -9,7 +9,7 @@ const FEEDBACK_KEY = 'clipai-editorial-feedback-v1';
 function readFeedback() { try { const value = JSON.parse(localStorage.getItem(FEEDBACK_KEY) || '[]'); return Array.isArray(value) ? value.slice(-100) : []; } catch { return []; } }
 function learnFromFeedback(moments) {
   const feedback = readFeedback();
-  const tokens = value => new Set(String(value || '').toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, ' ').split(/\\s+/).filter(word => word.length > 2));
+  const tokens = value => new Set(String(value || '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').split(/\s+/).filter(word => word.length > 2));
   return moments.map(moment => {
     const currentTokens = tokens(moment.excerpt || moment.summary || moment.hook);
     const candidates = feedback.map(item => {

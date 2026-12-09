@@ -67,6 +67,18 @@ function requestVideoImport() {
 }
 
 window.addEventListener('clipai:toast', event => toast(event.detail?.message || ''));
+window.addEventListener('clipai:request-training-upload', () => {
+ if (!ensureServiceConsent()) {
+  window.dispatchEvent(new CustomEvent('clipai:training-source-ready', { detail: { error: 'وافق على شروط معالجة الفيديو أولاً.' } }));
+  return;
+ }
+ const source = selected();
+ if (!source?.file) {
+  window.dispatchEvent(new CustomEvent('clipai:training-source-ready', { detail: { error: 'اختر الفيديو الأصلي في الخط الزمني أولاً.' } }));
+  return;
+ }
+ window.dispatchEvent(new CustomEvent('clipai:training-source-ready', { detail: { file: source.file } }));
+});
 window.addEventListener('clipai:apply-learned-style', event => {
  const style=event.detail||{};
  if(style.preferredAspectRatio&&['9:16','16:9','1:1'].includes(style.preferredAspectRatio))$('aspectSelect').value=style.preferredAspectRatio;

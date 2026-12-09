@@ -40,12 +40,12 @@
             <section class="dashboard-card brain-card" id="creatorBrainPanel">
               <div class="dashboard-card-heading"><div><span class="eyebrow">CLIP AI BRAIN</span><h3>مساعد صناعة المحتوى</h3></div><span class="feature-tag">نسخة تجريبية</span></div>
               <p>ابدأ باستيراد فيديو ثم نفّذ التفريغ المحلي من المحرر. سيقترح النظام لحظات أولية من النص لمراجعتها.</p>
-              <div class="brain-actions"><button class="primary-btn" id="brainAnalyzeBtn" type="button">تحديث الاقتراحات المحلية</button><button class="primary-btn" id="brainAiAnalyzeBtn" type="button">تحليل ذكي عبر مزوّد AI</button><select id="brainPlatform" aria-label="منصة النشر"><option value="tiktok">TikTok · 9:16</option><option value="instagram">Instagram Reels · 9:16</option><option value="youtube">YouTube · 16:9</option><option value="facebook">Facebook · 9:16</option></select></div>
+              <div class="brain-actions"><button class="primary-btn" id="brainAnalyzeBtn" type="button">تحديث الاقتراحات المحلية</button><button class="primary-btn" id="brainAiAnalyzeBtn" type="button">تحليل ذكي عبر مزوّد AI</button><label class="visual-consent"><input id="brainVisualConsent" type="checkbox"> أوافق على إرسال حتى 6 صور صغيرة من الفيديو إلى مزوّد AI خارجي لفهم المشاهد (اختياري)</label><select id="brainPlatform" aria-label="منصة النشر"><option value="tiktok">TikTok · 9:16</option><option value="instagram">Instagram Reels · 9:16</option><option value="youtube">YouTube · 16:9</option><option value="facebook">Facebook · 9:16</option></select></div>
               <p class="dashboard-status" id="brainStatus" role="status">بانتظار تفريغ فيديو من المحرر.</p>
               <div id="brainMoments" class="brain-moments"></div>
               <div class="brain-actions"><button class="secondary-btn" id="buildBrainPackage" type="button">تجهيز حزمة المحتوى</button><button class="secondary-btn" id="downloadBrainPackage" type="button" disabled>تصدير مسودة JSON</button></div>
               <div id="brainPackage" class="brain-package"></div>
-              <small class="feature-disclaimer">يمكن تشغيل التحليل المحلي الاستدلالي أو تحليل AI السحابي. التحليل السحابي يرسل نص التفريغ والتوقيتات فقط ولا يشاهد إطارات الفيديو؛ يلزم تسجيل الدخول وإعداد مفاتيح المزوّد في الخادم.</small>
+              <small class="feature-disclaimer">يمكن تشغيل التحليل المحلي الاستدلالي أو تحليل AI السحابي. بدون موافقتك يرسل التحليل النص والتوقيتات فقط. عند تفعيل الموافقة، تُرسل حتى 6 صور ثابتة صغيرة مع النص؛ لا يُرفع الفيديو أو الصوت كاملًا. يلزم تسجيل الدخول وإعداد مفاتيح المزوّد في الخادم.</small>
             </section>
             <section class="dashboard-card account-card" id="accountPanel">
               <div class="dashboard-card-heading"><div><span class="eyebrow">CONTROL SERVER</span><h3>الحساب والمحفظة</h3></div><span class="account-lock">●</span></div>

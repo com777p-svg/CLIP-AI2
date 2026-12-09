@@ -53,6 +53,13 @@
                 <p>بعد تصدير الفيديو، قيّم المونتاج ككل. سنربط اختيار اللحظات بإعدادات القص والأبعاد والألوان والصوت، ثم نستخدم الأمثلة لتحسين المشاريع التالية.</p>
                 <label class="visual-consent"><input id="collectiveLearningConsent" type="checkbox"> أوافق على مشاركة تقييم المونتاج وإعداداته مع CLIP AI بشكل مجمّع لتحسين خبرة جميع المستخدمين (اختياري؛ لن نرسل الفيديو أو نص التفريغ أو ملاحظتك الخاصة).</label>
                 <button id="withdrawCollectiveLearning" type="button" class="secondary-btn">إيقاف المشاركة وحذف مساهماتي السابقة</button>
+                <div class="training-upload-panel">
+                  <b>مساهمة اختيارية لتدريب نموذج CLIP AI</b>
+                  <p>يمكنك إرسال نسخة من الفيديو الأصلي إلى مساحة تخزين خاصة. سيبقى الفيديو بانتظار مراجعة بشرية، ولن يُستخدم لتدريب الأوزان تلقائيًا. هذه الموافقة منفصلة عن استخدام المحرر والتحليل.</p>
+                  <label class="visual-consent"><input id="trainingVideoConsent" type="checkbox"> أوافق صراحةً على رفع هذا الفيديو إلى CLIP AI للاحتفاظ به مؤقتًا ومراجعته لاختيار بيانات تدريب نموذجنا. أؤكد أنني أملك حقوق استخدامه أو أملك الأذونات اللازمة من أصحاب الحقوق والأشخاص الظاهرين فيه.</label>
+                  <button class="secondary-btn" id="submitTrainingVideo" type="button">إرسال الفيديو المختار إلى مجموعة التدريب</button>
+                  <p id="trainingUploadStatus" class="dashboard-status" role="status">لا يُرفع أي فيديو للتدريب إلا بعد تفعيل هذا الخيار والضغط على زر الإرسال.</p>
+                </div>
                 <label for="editorialRating">كيف كانت نتيجة المونتاج؟</label>
                 <select id="editorialRating"><option value="">اختر التقييم</option><option value="strong">قوي وناجح</option><option value="average">متوسط</option><option value="weak">ضعيف ويحتاج تحسينًا</option></select>
                 <label for="editorialNote">لماذا نجح أو لم ينجح؟ (اختياري)</label>

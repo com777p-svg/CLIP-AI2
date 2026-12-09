@@ -149,7 +149,7 @@ export const submitCollectiveEditorialFeedback = onRequest({
         transaction.set(contributionRef, { ...example, createdAt: FieldValue.serverTimestamp() });
       });
     }
-    return json(res, 200, { ok: true, accepted: examples.length, stored: "aggregated-anonymous-patterns" });
+    return json(res, 200, { ok: true, accepted: examples.length, stored: "aggregate-stats-with-private-withdrawal-receipt" });
   } catch (error) {
     return json(res, 429, { ok: false, error: String(error.message || "تعذر حفظ الخبرة الجماعية.") });
   }

@@ -25,7 +25,8 @@ export function createEditorialExample({ moments = [], edit = {}, rating, note =
     musicVolume: clamp(edit.musicVolume, 0, 1),
     watermark: Boolean(edit.watermark),
     clipCount: clamp(edit.clipCount, 1, 100),
-    totalDuration: clamp(edit.totalDuration, 0, 3600)
+    totalDuration: clamp(edit.totalDuration, 0, 3600),
+    clipRanges: Array.isArray(edit.clips) ? edit.clips.slice(0, 30).map((clip, index) => ({ order: index + 1, start: clamp(clip.start, 0, 1e7), end: clamp(clip.end, 0, 1e7) })).filter(clip => clip.end > clip.start) : []
   };
   return { version: 1, rating, note: clean(note), moments: selected, edit: recipe, createdAt: Number(createdAt) || Date.now() };
 }
@@ -82,6 +83,8 @@ export function summarizeEditorialExperience(examples = []) {
     averageBrightness: Number(average("brightness").toFixed(2)),
     averageContrast: Number(average("contrast").toFixed(2)),
     averageSaturation: Number(average("saturation").toFixed(2)),
+    averageQuality: Math.round(average("quality")),
+    averageMusicVolume: Number(average("musicVolume").toFixed(2)),
     note: "تفضيلات مستنتجة من تقييمات المونتاج السابقة؛ اقتراحات وليست إعدادات إلزامية."
   };
 }

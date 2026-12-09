@@ -111,3 +111,32 @@ export async function controlAnalyzeWithAI(segments, scenes = [], frames = [], l
   if (!response.ok || !payload.ok) throw new Error(payload.error || 'تعذر تحليل الفيديو باستخدام AI.');
   return payload;
 }
+
+
+export async function controlSubmitCollectiveEditorialFeedback(examples) {
+  requireFirebase();
+  const user = auth.currentUser;
+  if (!user) throw new Error('سجّل الدخول أولاً لمشاركة خبرة المونتاج.');
+  const token = await user.getIdToken();
+  const endpoint = 'https://us-central1-' + firebaseConfig.projectId + '.cloudfunctions.net/submitCollectiveEditorialFeedback';
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ consent: true, examples })
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload.ok) throw new Error(payload.error || 'تعذر إرسال خبرة المونتاج الجماعية.');
+  return payload;
+}
+
+export async function controlGetCollectiveEditorialGuidance() {
+  requireFirebase();
+  const user = auth.currentUser;
+  if (!user) throw new Error('سجّل الدخول أولاً لقراءة الخبرة الجماعية.');
+  const token = await user.getIdToken();
+  const endpoint = 'https://us-central1-' + firebaseConfig.projectId + '.cloudfunctions.net/getCollectiveEditorialGuidance';
+  const response = await fetch(endpoint, { headers: { Authorization: 'Bearer ' + token } });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload.ok) throw new Error(payload.error || 'تعذر تحميل الخبرة الجماعية.');
+  return payload.patterns || [];
+}

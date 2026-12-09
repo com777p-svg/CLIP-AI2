@@ -61,7 +61,8 @@ export function buildAnalysisPrompt({ segments, scenes, frames = [], localMoment
     "Each reason must refer to evidence in the supplied transcript. Keep every timestamp within the transcript's overall time range. Confidence must be between 0 and 1.",
     "Write hook, summary, reason, overallSummary and limitations in Arabic. Preserve any quoted source text in its original language.",
     "TRANSCRIPT: " + JSON.stringify(segments),
-    "SCENE MARKERS: " + JSON.stringify(scenes),\n    "LOCAL CLIP AI CANDIDATES: " + JSON.stringify(localMoments),
+    "SCENE MARKERS: " + JSON.stringify(scenes),
+    "LOCAL CLIP AI CANDIDATES: " + JSON.stringify(localMoments),
     "ATTACHED FRAME TIMESTAMPS (images attached separately): " + JSON.stringify(frames.map(frame => ({ time: frame.time })))
   ].join("\n\n");
 }

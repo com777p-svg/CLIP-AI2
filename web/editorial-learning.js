@@ -83,7 +83,7 @@ export function summarizeEditorialExperience(examples = []) {
     averageBrightness: Number(average("brightness").toFixed(2)),
     averageContrast: Number(average("contrast").toFixed(2)),
     averageSaturation: Number(average("saturation").toFixed(2)),
-    averageQuality: Math.round(average("quality")),
+    preferredQuality: Number(mostCommon("quality")) || 720,
     averageMusicVolume: Number(average("musicVolume").toFixed(2)),
     note: "تفضيلات مستنتجة من تقييمات المونتاج السابقة؛ اقتراحات وليست إعدادات إلزامية."
   };

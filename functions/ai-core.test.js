@@ -87,3 +87,23 @@ test("validates bounded visual evidence frames", () => {
   });
   assert.equal(rejected.frames.length, 0);
 });
+
+
+test("sends attached frame data to a vision-capable Gemini provider", async () => {
+  const env = { GEMINI_API_KEY: "gemini-test-key", CLIPAI_AI_PROVIDER_ORDER: "gemini", GEMINI_MODEL: "gemini-test" };
+  let sentBody;
+  const fetchImpl = async (_url, options) => {
+    sentBody = JSON.parse(options.body);
+    return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({
+      moments: [{ start: 0, end: 2, hook: "مشهد", summary: "ملخص", reason: "دليل", visualEvidence: "شخص أمام شاشة", confidence: 0.9 }],
+      overallSummary: "ملخص", limitations: []
+    }) }] } }] }) };
+  };
+  const result = await analyzeWithProviders({
+    segments: [{ start: 0, end: 2, text: "hello" }],
+    scenes: [],
+    frames: [{ time: 1, mimeType: "image/jpeg", data: "aGVsbG8=" }]
+  }, { env, fetchImpl });
+  assert.equal(sentBody.contents[0].parts[1].inline_data.mime_type, "image/jpeg");
+  assert.equal(result.analysis.moments[0].visualEvidence, "شخص أمام شاشة");
+});

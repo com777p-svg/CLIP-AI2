@@ -130,6 +130,7 @@ export const submitCollectiveEditorialFeedback = onRequest({
     await consumeCollectiveQuota(user.uid);
     for (const example of examples) {
       const ref = db.collection("_clipAiCollectiveStats").doc(example.bucket);
+      const contributionRef = db.collection("_clipAiCollectiveContributions").doc(user.uid).collection("items").doc();
       await db.runTransaction(async transaction => {
         const snapshot = await transaction.get(ref);
         const next = collectiveBucketUpdate(snapshot.exists ? snapshot.data() : {}, example);
@@ -145,6 +146,7 @@ export const submitCollectiveEditorialFeedback = onRequest({
           watermark: example.watermark,
           updatedAt: FieldValue.serverTimestamp()
         });
+        transaction.set(contributionRef, { ...example, createdAt: FieldValue.serverTimestamp() });
       });
     }
     return json(res, 200, { ok: true, accepted: examples.length, stored: "aggregated-anonymous-patterns" });
@@ -172,5 +174,64 @@ export const getCollectiveEditorialGuidance = onRequest({
     return json(res, 200, { ok: true, patterns, learningMode: "aggregated-editorial-patterns" });
   } catch (error) {
     return json(res, 500, { ok: false, error: "تعذر تحميل الخبرة الجماعية." });
+  }
+});
+
+
+export const withdrawCollectiveEditorialParticipation = onRequest({
+  region: "us-central1",
+  timeoutSeconds: 60,
+  memory: "256MiB",
+  cors: true
+}, async (req, res) => {
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  if (req.method !== "POST") return json(res, 405, { ok: false, error: "Method not allowed." });
+  let user;
+  try {
+    user = await verifyRequestUser(req);
+  } catch {
+    return json(res, 401, { ok: false, error: "سجّل الدخول أولاً." });
+  }
+  try {
+    const contributionsRef = db.collection("_clipAiCollectiveContributions").doc(user.uid).collection("items");
+    const snapshot = await contributionsRef.get();
+    const grouped = new Map();
+    for (const contribution of snapshot.docs) {
+      const item = contribution.data();
+      if (!grouped.has(item.bucket)) grouped.set(item.bucket, []);
+      grouped.get(item.bucket).push({ ref: contribution.ref, item });
+    }
+    for (const [bucket, entries] of grouped) {
+      const statsRef = db.collection("_clipAiCollectiveStats").doc(bucket);
+      await db.runTransaction(async transaction => {
+        const statsSnapshot = await transaction.get(statsRef);
+        if (!statsSnapshot.exists) return;
+        const current = statsSnapshot.data();
+        const remove = entries.reduce((sum, entry) => {
+          const item = entry.item;
+          sum.total += 1;
+          sum[item.rating] += 1;
+          for (const field of ["averageClipDuration", "brightness", "contrast", "saturation", "musicVolume"]) sum[field + "Sum"] += Number(item[field]) || 0;
+          return sum;
+        }, { total: 0, strong: 0, average: 0, weak: 0, averageClipDurationSum: 0, brightnessSum: 0, contrastSum: 0, saturationSum: 0, musicVolumeSum: 0 });
+        const nextTotal = Math.max(0, (Number(current.total) || 0) - remove.total);
+        if (!nextTotal) {
+          transaction.delete(statsRef);
+          return;
+        }
+        const next = { ...current, total: nextTotal, updatedAt: FieldValue.serverTimestamp() };
+        for (const field of ["strong", "average", "weak"]) next[field] = Math.max(0, (Number(current[field]) || 0) - remove[field]);
+        for (const field of ["averageClipDuration", "brightness", "contrast", "saturation", "musicVolume"]) {
+          next[field + "Sum"] = Math.max(0, (Number(current[field + "Sum"]) || 0) - remove[field + "Sum"]);
+        }
+        transaction.set(statsRef, next);
+      });
+    }
+    const batch = db.batch();
+    for (const contribution of snapshot.docs) batch.delete(contribution.ref);
+    await batch.commit();
+    return json(res, 200, { ok: true, withdrawn: snapshot.size });
+  } catch {
+    return json(res, 500, { ok: false, error: "تعذر حذف مساهماتك من التعلم الجماعي." });
   }
 });

@@ -42,21 +42,26 @@ export function validateAnalysisInput(body) {
     ["image/jpeg", "image/png", "image/webp"].includes(frame.mimeType) &&
     /^[A-Za-z0-9+/]+={0,2}$/.test(frame.data) && frame.data.length <= 100000) : [];
   if (frames.reduce((sum, frame) => sum + frame.data.length, 0) > 450000) throw new Error("إجمالي صور التحليل أكبر من الحد المسموح.");
-  return { segments, scenes, frames };
+  const localMoments = Array.isArray(body.localMoments) ? body.localMoments.slice(0, 12).map(item => ({
+    start: Number(item?.start), end: Number(item?.end), score: Math.max(0, Math.min(100, Number(item?.score) || 0)),
+    excerpt: clean(item?.excerpt || item?.summary || "").slice(0, 500),
+    reason: clean(item?.reason || "").slice(0, 300)
+  })).filter(item => Number.isFinite(item.start) && Number.isFinite(item.end) && item.start >= 0 && item.end > item.start) : [];
+  return { segments, scenes, frames, localMoments };
 }
 
-export function buildAnalysisPrompt({ segments, scenes, frames = [] }) {
+export function buildAnalysisPrompt({ segments, scenes, frames = [], localMoments = [] }) {
   return [
     "You are CLIP AI Brain, an editorial assistant for finding strong short-form video moments.",
     "Analyze the timestamped transcript and local visual-change measurements. If supplied, inspect the attached still frames as visual evidence. You have NOT heard the audio; transcript is the only speech evidence.",
     "Scene visualChangeScore is a rough frame-difference signal from CLIP AI local pre-scan, not an object/action/emotion label. Use it only as weak timing context.",
     "Return JSON only: {moments:[{start:number,end:number,hook:string,summary:string,reason:string,confidence:number,signals:string[],visualEvidence:string}],overallSummary:string,limitations:string[]}.",
-    "Find up to 8 self-contained, context-complete moments. Prefer clear hooks, meaningful turns, useful explanations, humor explicitly present in the words, and strong conclusions. Avoid repetition and overlapping ranges.",
+    "Use CLIP AI local candidate moments below as proposals and weak priors, not unquestionable truth. Re-evaluate them against transcript and attached images; improve boundaries, merge duplicates, and add strong missed moments. Find up to 8 self-contained, context-complete moments. Prefer clear hooks, meaningful turns, useful explanations, humor explicitly present in the words, and strong conclusions.",
     "Use attached still frames to describe only visible subjects, actions, setting and visual context. Do not infer audio or events between frames. Never invent anything unsupported by transcript or images. Scene markers alone are not visual proof.",
     "Each reason must refer to evidence in the supplied transcript. Keep every timestamp within the transcript's overall time range. Confidence must be between 0 and 1.",
     "Write hook, summary, reason, overallSummary and limitations in Arabic. Preserve any quoted source text in its original language.",
     "TRANSCRIPT: " + JSON.stringify(segments),
-    "SCENE MARKERS: " + JSON.stringify(scenes),
+    "SCENE MARKERS: " + JSON.stringify(scenes),\n    "LOCAL CLIP AI CANDIDATES: " + JSON.stringify(localMoments),
     "ATTACHED FRAME TIMESTAMPS (images attached separately): " + JSON.stringify(frames.map(frame => ({ time: frame.time })))
   ].join("\n\n");
 }
@@ -147,12 +152,12 @@ async function callProvider(provider, prompt, env, fetchImpl, frames = []) {
   return { data: extractJson(text), model };
 }
 
-export async function analyzeWithProviders({ segments, scenes, frames = [] }, options = {}) {
+export async function analyzeWithProviders({ segments, scenes, frames = [], localMoments = [] }, options = {}) {
   const env = options.env || process.env;
   const fetchImpl = options.fetchImpl || fetch;
   const { order, configured } = getProviderOrder(env);
   if (!order.length) throw new Error("لم يتم إعداد أي مفتاح API لمزود AI في الخادم.");
-  const prompt = buildAnalysisPrompt({ segments, scenes, frames });
+  const prompt = buildAnalysisPrompt({ segments, scenes, frames, localMoments });
   const failures = [];
   for (const provider of order) {
     try {

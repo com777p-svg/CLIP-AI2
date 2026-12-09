@@ -460,3 +460,35 @@ export const publishVideoViaUploadPost = onRequest({
     return json(res, 502, { ok: false, error: String(error.message || "تعذر إرسال الفيديو إلى Upload-Post.") });
   }
 });
+
+
+export const getUploadPostPublishStatus = onRequest({
+  region: "us-central1",
+  timeoutSeconds: 30,
+  memory: "256MiB",
+  cors: true,
+  secrets: [UPLOAD_POST_API_KEY]
+}, async (req, res) => {
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  if (req.method !== "POST") return json(res, 405, { ok: false, error: "Method not allowed." });
+  let user;
+  try { user = await verifyRequestUser(req); }
+  catch { return json(res, 401, { ok: false, error: "سجّل الدخول أولاً." }); }
+  const requestId = String(req.body?.requestId || "").trim();
+  if (!requestId || requestId.length > 200) return json(res, 400, { ok: false, error: "رقم طلب النشر غير صالح." });
+  const apiKey = UPLOAD_POST_API_KEY.value();
+  if (!apiKey) return json(res, 503, { ok: false, error: "مفتاح Upload-Post غير مضبوط." });
+  try {
+    const matches = await db.collection("_clipAiPublishUploads").where("uid", "==", user.uid).where("requestId", "==", requestId).limit(1).get();
+    if (matches.empty) return json(res, 404, { ok: false, error: "طلب النشر غير موجود في حسابك." });
+    const response = await fetch("https://api.upload-post.com/api/uploadposts/status?request_id=" + encodeURIComponent(requestId), {
+      headers: { Authorization: "Apikey " + apiKey }
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) return json(res, 502, { ok: false, error: String(payload.message || payload.error || "تعذر قراءة حالة Upload-Post.") });
+    await matches.docs[0].ref.update({ lastStatusCheckAt: FieldValue.serverTimestamp(), latestPlatformStatus: payload });
+    return json(res, 200, { ok: true, status: payload });
+  } catch (error) {
+    return json(res, 502, { ok: false, error: String(error.message || "تعذر التحقق من حالة النشر.") });
+  }
+});

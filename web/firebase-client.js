@@ -196,3 +196,29 @@ export async function controlSubmitTrainingVideo(file) {
 export async function controlWithdrawTrainingVideo(uploadId) {
   return trainingRequest('withdrawTrainingVideo', { uploadId });
 }
+
+
+export async function controlPublishVideoViaUploadPost(blob, title, platforms) {
+  requireFirebase();
+  const user = auth.currentUser;
+  if (!user) throw new Error('سجّل الدخول أولاً للنشر عبر Upload-Post.');
+  if (!(blob instanceof Blob) || blob.type !== 'video/mp4' || blob.size < 1) throw new Error('ملف MP4 غير صالح.');
+  if (!Array.isArray(platforms) || !platforms.length) throw new Error('اختر منصة نشر واحدة على الأقل.');
+  const token = await user.getIdToken();
+  const base = 'https://us-central1-' + firebaseConfig.projectId + '.cloudfunctions.net/';
+  const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
+  const create = await fetch(base + 'createSocialPublishUpload', {
+    method: 'POST', headers, body: JSON.stringify({ sizeBytes: blob.size, contentType: 'video/mp4' })
+  });
+  const createPayload = await create.json().catch(() => ({}));
+  if (!create.ok || !createPayload.ok) throw new Error(createPayload.error || 'تعذر تجهيز ملف النشر.');
+  const uploaded = await fetch(createPayload.uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'video/mp4' }, body: blob });
+  if (!uploaded.ok) throw new Error('تعذر رفع ملف MP4 إلى مساحة النشر الخاصة.');
+  const publish = await fetch(base + 'publishVideoViaUploadPost', {
+    method: 'POST', headers,
+    body: JSON.stringify({ uploadId: createPayload.uploadId, title, platforms })
+  });
+  const publishPayload = await publish.json().catch(() => ({}));
+  if (!publish.ok || !publishPayload.ok) throw new Error(publishPayload.error || 'تعذر إرسال الفيديو إلى Upload-Post.');
+  return publishPayload;
+}

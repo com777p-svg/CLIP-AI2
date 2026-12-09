@@ -216,7 +216,7 @@ export function fuseBrainAnalyses({ localMoments = [], providerMoments = [], max
     localMoments: local.length,
     corroboratedMoments: fused.filter(item => item.fusion === 'provider-plus-local').length,
     localOnlyMoments: fused.filter(item => item.fusion === 'local-only').length,
-    methodology: 'دمج اقتراحات مزود AI مع إشارات CLIP AI المحلية للتفريغ وتغيّر المشاهد، مع تمييز النتائج غير المؤكدة من المزود.',
+    methodology: visualFrames.length ? 'دمج اقتراحات مزود AI مع محرك CLIP AI المحلي، وإشارات التفريغ وتغيّر المشاهد، و' + visualFrames.length + ' إطارات بصرية ثابتة؛ مع تمييز النتائج غير المؤكدة.' : 'دمج اقتراحات مزود AI مع إشارات CLIP AI المحلية للتفريغ وتغيّر المشاهد، مع تمييز النتائج غير المؤكدة من المزود.',
     warning: visualFrames.length ? 'حلّل النموذج التفريغ واقتراحات CLIP AI و' + visualFrames.length + ' إطارات ثابتة مختارة؛ لم يشاهد الفيديو كاملًا ولم يسمع الصوت.' : 'حلّل النموذج التفريغ والتوقيتات وإشارات تغيّر المشهد فقط؛ لم تُرسل إليه صور ولم يشاهد الفيديو.'
   };
 }

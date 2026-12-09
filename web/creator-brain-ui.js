@@ -1,11 +1,18 @@
 import { buildBrainReview, buildCreatorPackageDraft } from './brain-workflow.js';
 import { fuseBrainAnalyses } from './ai-pipeline.js';
 import { extractVisualEvidenceFrames } from './visual-evidence.js';
+import { createEditorialExample, applyEditorialLearning, summarizeEditorialExperience } from './editorial-learning.js';
 import { controlHealth, controlSignIn, controlSignInWithGoogle, controlSignUp, controlGetMe, controlSignOut, controlAnalyzeWithAI } from './control-client.js';
 
 const byId = id => document.getElementById(id);
-const brainState = { review: null, localReview: null, packageDraft: null, segments: [], scenes: [] };
+const brainState = { review: null, localReview: null, packageDraft: null, segments: [], scenes: [], pendingExport: null, pendingTrainingMoments: [] };
 const FEEDBACK_KEY = 'clipai-editorial-feedback-v1';
+const EDITORIAL_KEY = 'clipai-editorial-examples-v1';
+function readEditorialExamples() { try { const value = JSON.parse(localStorage.getItem(EDITORIAL_KEY) || '[]'); return Array.isArray(value) ? value.slice(-60) : []; } catch { return []; } }
+function applyAllLearning(moments) { return applyEditorialLearning(learnFromFeedback(moments), readEditorialExamples()); }
+function selectedTrainingMoments() { return [...document.querySelectorAll('[data-moment-index]:checked')].map(input => brainState.review?.moments[Number(input.dataset.momentIndex)]).filter(Boolean); }
+function refreshEditorialStatus() { const examples = readEditorialExamples(); const summary = summarizeEditorialExperience(examples); const node = byId('editorialLearningStatus'); if (node) node.textContent = summary ? 'ذاكرة المونتاج: ' + examples.length + ' أمثلة محفوظة · ' + summary.examples + ' ناجحة · النمط الأكثر نجاحًا: ' + summary.preferredAspectRatio + ' / ' + summary.preferredFraming + '. ستؤثر في ترتيب الترشيحات التالية.' : 'لم تُسجل أمثلة مونتاج نهائية بعد. صدّر مقطعًا ثم قيّم النتيجة كي يبدأ CLIP AI بالتعلم من طريقة تحريرك.'; }
+function saveEditorialExample() { const rating = byId('editorialRating')?.value; if (!brainState.pendingExport || !brainState.pendingTrainingMoments.length) { setStatus('editorialLearningStatus', 'صدّر فيديو بعد اختيار اللحظات التي تريد اعتمادها في قسم CLIP AI Brain.', true); return; } if (!rating) { setStatus('editorialLearningStatus', 'قيّم نتيجة المونتاج أولاً.', true); return; } try { const example = createEditorialExample({ moments: brainState.pendingTrainingMoments, edit: brainState.pendingExport, rating, note: byId('editorialNote')?.value || '' }); const examples = readEditorialExamples(); examples.push(example); localStorage.setItem(EDITORIAL_KEY, JSON.stringify(examples.slice(-60))); brainState.pendingExport = null; brainState.pendingTrainingMoments = []; byId('editorialRating').value = ''; byId('editorialNote').value = ''; setStatus('editorialLearningStatus', 'تم حفظ تجربة المونتاج. سيستخدم CLIP AI اختيار اللحظات وإعدادات التحرير وتقييمك لترتيب وتحسين الترشيحات القادمة.'); refreshEditorialStatus(); } catch (error) { setStatus('editorialLearningStatus', error.message, true); } }
 function readFeedback() { try { const value = JSON.parse(localStorage.getItem(FEEDBACK_KEY) || '[]'); return Array.isArray(value) ? value.slice(-100) : []; } catch { return []; } }
 function learnFromFeedback(moments) {
   const feedback = readFeedback();
@@ -95,10 +102,19 @@ function downloadPackage() {
   const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'clip-ai-creator-package.json'; anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+window.addEventListener('clipai:export-complete', event => {
+  brainState.pendingExport = event.detail || null;
+  brainState.pendingTrainingMoments = selectedTrainingMoments();
+  const panel = byId('editorialLearningPanel'); if (panel) panel.hidden = false;
+  setStatus('editorialLearningStatus', 'تم تصدير المونتاج. قيّم النتيجة النهائية الآن؛ سنحفظ اللحظات المختارة وإعدادات القص والألوان والصوت والأبعاد مع تقييمك.');
+});
+byId('saveEditorialLearning')?.addEventListener('click', saveEditorialExample);
+refreshEditorialStatus();
+
 window.addEventListener('clipai:scene-scan-ready', event => {
   brainState.scenes = Array.isArray(event.detail?.scenes) ? event.detail.scenes : [];
   if (brainState.segments.length) {
-    try { brainState.localReview = buildBrainReview({ segments: brainState.segments, scenes: brainState.scenes, maxClips: 8 }); brainState.localReview.moments = learnFromFeedback(brainState.localReview.moments); brainState.review = brainState.localReview; renderMoments(); setStatus('brainStatus', 'أُعيد ترتيب اللحظات بعد إضافة ' + brainState.scenes.length + ' إشارة تغيّر بصري إلى محرك CLIP AI المحلي.'); }
+    try { brainState.localReview = buildBrainReview({ segments: brainState.segments, scenes: brainState.scenes, maxClips: 8 }); brainState.localReview.moments = applyAllLearning(brainState.localReview.moments); brainState.review = brainState.localReview; renderMoments(); setStatus('brainStatus', 'أُعيد ترتيب اللحظات بعد إضافة ' + brainState.scenes.length + ' إشارة تغيّر بصري إلى محرك CLIP AI المحلي.'); }
     catch (error) { setStatus('brainStatus', error.message, true); }
   }
 });
@@ -193,14 +209,16 @@ byId('brainAiAnalyzeBtn')?.addEventListener('click', async event => {
     const segments = brainState.segments.map(s => ({ start: Number(s.start), end: Number(s.end), text: String(s.text || '') }));
     let visualFrames = [];
     if (wantsVision) { const video = document.getElementById('videoPreview'); const localCandidates = brainState.localReview?.moments || []; const times = [...localCandidates.map(item => (Number(item.start) + Number(item.end)) / 2), ...brainState.scenes.map(item => Number(item.time))]; visualFrames = await extractVisualEvidenceFrames(video, times, { maxFrames: 6, maxDimension: 384, quality: 0.48 }); if (!visualFrames.length) throw new Error('لم نتمكن من استخراج صور صالحة. تأكد من اختيار الفيديو نفسه في المعاينة.'); }
-    const result = await controlAnalyzeWithAI(segments, brainState.scenes, visualFrames, brainState.localReview?.moments || []);
+    const editorialExamples = readEditorialExamples().slice(-8);
+    const result = await controlAnalyzeWithAI(segments, brainState.scenes, visualFrames, brainState.localReview?.moments || [], editorialExamples);
     const fusion = fuseBrainAnalyses({
       localMoments: brainState.localReview?.moments || [],
       providerMoments: result.analysis.moments.map(moment => ({
         ...moment,
         reason: moment.reason + ' · ' + result.provider + (moment.visualEvidence ? ' · دليل بصري: ' + moment.visualEvidence : '')
       })),
-      maxClips: 12
+      maxClips: 12,
+      visualFrames
     });
     brainState.review = {
       ...fusion,

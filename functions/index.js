@@ -13,6 +13,7 @@ const db = getFirestore();
 const OPENAI_API_KEY = defineSecret("OPENAI_API_KEY");
 const ANTHROPIC_API_KEY = defineSecret("ANTHROPIC_API_KEY");
 const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY");
+const UPLOAD_POST_API_KEY = defineSecret("UPLOAD_POST_API_KEY");
 
 const secrets = [OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY];
 const DAILY_LIMIT = 20;
@@ -366,5 +367,96 @@ export const withdrawTrainingVideo = onRequest({
     return json(res, 200, { ok: true, withdrawn: true });
   } catch (error) {
     return json(res, 500, { ok: false, error: String(error.message || "تعذر حذف فيديو التدريب.") });
+  }
+});
+
+
+// Upload-Post publishing uses a server-only API key. The browser never receives it.
+const PUBLISH_PLATFORMS = new Set(["tiktok", "instagram", "facebook", "youtube", "linkedin", "x", "threads", "bluesky", "pinterest"]);
+export const createSocialPublishUpload = onRequest({
+  region: "us-central1",
+  timeoutSeconds: 30,
+  memory: "256MiB",
+  cors: true
+}, async (req, res) => {
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  if (req.method !== "POST") return json(res, 405, { ok: false, error: "Method not allowed." });
+  let user;
+  try { user = await verifyRequestUser(req); }
+  catch { return json(res, 401, { ok: false, error: "سجّل الدخول أولاً للنشر." }); }
+  const sizeBytes = Number(req.body?.sizeBytes);
+  if (!Number.isSafeInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > 250 * 1024 * 1024 || req.body?.contentType !== "video/mp4") {
+    return json(res, 400, { ok: false, error: "ملف النشر يجب أن يكون MP4 وألا يتجاوز 250 ميجابايت." });
+  }
+  try {
+    const bucket = getStorage().bucket();
+    const ref = db.collection("_clipAiPublishUploads").doc();
+    const objectPath = "publish-queue/" + user.uid + "/" + ref.id + "/export.mp4";
+    const [uploadUrl] = await bucket.file(objectPath).getSignedUrl({
+      version: "v4", action: "write", expires: Date.now() + 15 * 60 * 1000, contentType: "video/mp4"
+    });
+    await ref.set({ uid: user.uid, objectPath, expectedSizeBytes: sizeBytes, status: "awaiting-upload", createdAt: FieldValue.serverTimestamp() });
+    return json(res, 200, { ok: true, uploadId: ref.id, uploadUrl });
+  } catch (error) {
+    return json(res, 500, { ok: false, error: String(error.message || "تعذر تجهيز ملف النشر.") });
+  }
+});
+
+export const publishVideoViaUploadPost = onRequest({
+  region: "us-central1",
+  timeoutSeconds: 120,
+  memory: "512MiB",
+  cors: true,
+  secrets: [UPLOAD_POST_API_KEY]
+}, async (req, res) => {
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  if (req.method !== "POST") return json(res, 405, { ok: false, error: "Method not allowed." });
+  let user;
+  try { user = await verifyRequestUser(req); }
+  catch { return json(res, 401, { ok: false, error: "سجّل الدخول أولاً للنشر." }); }
+  const uploadId = String(req.body?.uploadId || "").trim();
+  const title = String(req.body?.title || "").trim().slice(0, 2000);
+  const platforms = Array.isArray(req.body?.platforms) ? [...new Set(req.body.platforms.map(value => String(value).toLowerCase()))] : [];
+  if (!/^[A-Za-z0-9_-]{10,150}$/.test(uploadId) || !title || !platforms.length || platforms.length > 8 || platforms.some(platform => !PUBLISH_PLATFORMS.has(platform))) {
+    return json(res, 400, { ok: false, error: "بيانات النشر أو المنصات غير صالحة." });
+  }
+  const apiKey = UPLOAD_POST_API_KEY.value();
+  if (!apiKey) return json(res, 503, { ok: false, error: "لم يُضف مفتاح Upload-Post إلى أسرار Firebase بعد." });
+  try {
+    const ref = db.collection("_clipAiPublishUploads").doc(uploadId);
+    const snapshot = await ref.get();
+    if (!snapshot.exists || snapshot.data().uid !== user.uid) return json(res, 404, { ok: false, error: "لم نعثر على ملف النشر." });
+    const record = snapshot.data();
+    if (record.status !== "awaiting-upload") return json(res, 409, { ok: false, error: "تم استخدام ملف النشر أو أن حالته غير صالحة." });
+    const file = getStorage().bucket().file(record.objectPath);
+    const [exists] = await file.exists();
+    if (!exists) return json(res, 409, { ok: false, error: "لم يصل ملف MP4 إلى التخزين بعد." });
+    const [metadata] = await file.getMetadata();
+    if (Number(metadata.size) !== Number(record.expectedSizeBytes) || metadata.contentType !== "video/mp4") {
+      await file.delete({ ignoreNotFound: true }).catch(() => {});
+      await ref.delete();
+      return json(res, 400, { ok: false, error: "الملف المرفوع لا يطابق ملف التصدير المتوقع." });
+    }
+    const [videoUrl] = await file.getSignedUrl({ version: "v4", action: "read", expires: Date.now() + 24 * 60 * 60 * 1000 });
+    const form = new FormData();
+    form.set("video", videoUrl);
+    form.set("title", title);
+    form.set("user", "default");
+    form.set("async_upload", "true");
+    for (const platform of platforms) form.append("platform[]", platform);
+    const response = await fetch("https://api.upload-post.com/api/upload", {
+      method: "POST",
+      headers: { Authorization: "Apikey " + apiKey },
+      body: form
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      await ref.update({ status: "upload-post-failed", error: String(payload.message || payload.error || response.status).slice(0, 500), updatedAt: FieldValue.serverTimestamp() });
+      return json(res, 502, { ok: false, error: String(payload.message || payload.error || "رفض Upload-Post عملية النشر.") });
+    }
+    await ref.update({ status: "submitted-to-upload-post", requestId: payload.request_id || payload.requestId || null, platforms, title, submittedAt: FieldValue.serverTimestamp() });
+    return json(res, 200, { ok: true, requestId: payload.request_id || payload.requestId || null, result: payload, message: "استلم Upload-Post طلب النشر. تحقق من نتيجة كل منصة قبل اعتبار النشر مكتملًا." });
+  } catch (error) {
+    return json(res, 502, { ok: false, error: String(error.message || "تعذر إرسال الفيديو إلى Upload-Post.") });
   }
 });

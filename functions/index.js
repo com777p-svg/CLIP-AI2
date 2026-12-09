@@ -51,7 +51,7 @@ export const analyzeVideoWithAI = onRequest({
   let input;
   try {
     const size = Buffer.byteLength(JSON.stringify(req.body || {}), "utf8");
-    if (size > 180000) return json(res, 413, { ok: false, error: "حجم بيانات التحليل كبير جدًا." });
+    if (size > 700000) return json(res, 413, { ok: false, error: "حجم بيانات التحليل كبير جدًا." });
     input = validateAnalysisInput(req.body);
   } catch (error) {
     return json(res, 400, { ok: false, error: String(error.message || "بيانات غير صالحة.") });

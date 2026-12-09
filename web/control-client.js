@@ -15,5 +15,6 @@ export {
   controlWithdrawCollectiveEditorialParticipation,
   controlSubmitTrainingVideo,
   controlWithdrawTrainingVideo,
-  controlPublishVideoViaUploadPost
+  controlPublishVideoViaUploadPost,
+  controlGetUploadPostPublishStatus
 } from './firebase-client.js';

@@ -36,21 +36,28 @@ export function validateAnalysisInput(body) {
         visualChangeScore: Math.max(0, Math.min(1, Number(s?.visualChangeScore) || 0))
       })).filter(s => Number.isFinite(s.time) && s.time >= 0)
     : [];
-  return { segments, scenes };
+  const frames = Array.isArray(body.frames) ? body.frames.slice(0, 6).map(frame => ({
+    time: Number(frame?.time), mimeType: clean(frame?.mimeType || "image/jpeg"), data: clean(frame?.data)
+  })).filter(frame => Number.isFinite(frame.time) && frame.time >= 0 &&
+    ["image/jpeg", "image/png", "image/webp"].includes(frame.mimeType) &&
+    /^[A-Za-z0-9+/]+={0,2}$/.test(frame.data) && frame.data.length <= 100000) : [];
+  if (frames.reduce((sum, frame) => sum + frame.data.length, 0) > 450000) throw new Error("إجمالي صور التحليل أكبر من الحد المسموح.");
+  return { segments, scenes, frames };
 }
 
-export function buildAnalysisPrompt({ segments, scenes }) {
+export function buildAnalysisPrompt({ segments, scenes, frames = [] }) {
   return [
     "You are CLIP AI Brain, an editorial assistant for finding strong short-form video moments.",
-    "Analyze ONLY the timestamped transcript and local visual-change measurements below. You have NOT watched the video or heard the audio.",
+    "Analyze the timestamped transcript and local visual-change measurements. If supplied, inspect the attached still frames as visual evidence. You have NOT heard the audio; transcript is the only speech evidence.",
     "Scene visualChangeScore is a rough frame-difference signal from CLIP AI local pre-scan, not an object/action/emotion label. Use it only as weak timing context.",
-    "Return JSON only: {moments:[{start:number,end:number,hook:string,summary:string,reason:string,confidence:number,signals:string[]}],overallSummary:string,limitations:string[]}.",
+    "Return JSON only: {moments:[{start:number,end:number,hook:string,summary:string,reason:string,confidence:number,signals:string[],visualEvidence:string}],overallSummary:string,limitations:string[]}.",
     "Find up to 8 self-contained, context-complete moments. Prefer clear hooks, meaningful turns, useful explanations, humor explicitly present in the words, and strong conclusions. Avoid repetition and overlapping ranges.",
-    "Never invent actions, visuals, emotions, jokes, dialogue, or facts. Scene markers are edit-change hints only, not evidence of meaning.",
+    "Use attached still frames to describe only visible subjects, actions, setting and visual context. Do not infer audio or events between frames. Never invent anything unsupported by transcript or images. Scene markers alone are not visual proof.",
     "Each reason must refer to evidence in the supplied transcript. Keep every timestamp within the transcript's overall time range. Confidence must be between 0 and 1.",
     "Write hook, summary, reason, overallSummary and limitations in Arabic. Preserve any quoted source text in its original language.",
     "TRANSCRIPT: " + JSON.stringify(segments),
-    "SCENE MARKERS: " + JSON.stringify(scenes)
+    "SCENE MARKERS: " + JSON.stringify(scenes),
+    "ATTACHED FRAME TIMESTAMPS (images attached separately): " + JSON.stringify(frames.map(frame => ({ time: frame.time })))
   ].join("\n\n");
 }
 
@@ -75,6 +82,7 @@ export function normalizeAnalysis(data, segments) {
       hook: clean(item.hook).slice(0, 240),
       summary: clean(item.summary).slice(0, 700),
       reason: clean(item.reason).slice(0, 500),
+      visualEvidence: clean(item.visualEvidence).slice(0, 500),
       confidence: Math.max(0, Math.min(1, Number(item.confidence) || 0)),
       signals: Array.isArray(item.signals) ? item.signals.map(clean).filter(Boolean).slice(0, 8) : [],
       source: "provider-analysis"
@@ -98,7 +106,7 @@ async function requestJson(url, options, provider, fetchImpl) {
   return payload;
 }
 
-async function callProvider(provider, prompt, env, fetchImpl) {
+async function callProvider(provider, prompt, env, fetchImpl, frames = []) {
   let payload, text, model;
   if (provider === "openai") {
     model = clean(env.OPENAI_MODEL) || "gpt-4o-mini";
@@ -107,7 +115,7 @@ async function callProvider(provider, prompt, env, fetchImpl) {
       headers: { Authorization: "Bearer " + env.OPENAI_API_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({
         model, temperature: 0.2, response_format: { type: "json_object" },
-        messages: [{ role: "system", content: "Return valid JSON only." }, { role: "user", content: prompt }]
+        messages: [{ role: "system", content: "Return valid JSON only." }, { role: "user", content: [{ type: "text", text: prompt }, ...frames.map(frame => ({ type: "image_url", image_url: { url: "data:" + frame.mimeType + ";base64," + frame.data, detail: "low" } }))] }]
       })
     }, provider, fetchImpl);
     text = payload.choices?.[0]?.message?.content;
@@ -118,7 +126,7 @@ async function callProvider(provider, prompt, env, fetchImpl) {
       headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "Content-Type": "application/json" },
       body: JSON.stringify({
         model, max_tokens: 3000, temperature: 0.2, system: "Return valid JSON only.",
-        messages: [{ role: "user", content: prompt }]
+        messages: [{ role: "user", content: [{ type: "text", text: prompt }, ...frames.map(frame => ({ type: "image", source: { type: "base64", media_type: frame.mimeType, data: frame.data } }))] }]
       })
     }, provider, fetchImpl);
     text = payload.content?.filter(part => part.type === "text").map(part => part.text).join("\n");
@@ -130,7 +138,7 @@ async function callProvider(provider, prompt, env, fetchImpl) {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
-        contents: [{ role: "user", parts: [{ text: prompt }] }]
+        contents: [{ role: "user", parts: [{ text: prompt }, ...frames.map(frame => ({ inline_data: { mime_type: frame.mimeType, data: frame.data } }))] }]
       })
     }, provider, fetchImpl);
     text = payload.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("\n");
@@ -139,16 +147,16 @@ async function callProvider(provider, prompt, env, fetchImpl) {
   return { data: extractJson(text), model };
 }
 
-export async function analyzeWithProviders({ segments, scenes }, options = {}) {
+export async function analyzeWithProviders({ segments, scenes, frames = [] }, options = {}) {
   const env = options.env || process.env;
   const fetchImpl = options.fetchImpl || fetch;
   const { order, configured } = getProviderOrder(env);
   if (!order.length) throw new Error("لم يتم إعداد أي مفتاح API لمزود AI في الخادم.");
-  const prompt = buildAnalysisPrompt({ segments, scenes });
+  const prompt = buildAnalysisPrompt({ segments, scenes, frames });
   const failures = [];
   for (const provider of order) {
     try {
-      const result = await callProvider(provider, prompt, env, fetchImpl);
+      const result = await callProvider(provider, prompt, env, fetchImpl, frames);
       return {
         provider, model: result.model,
         analysis: normalizeAnalysis(result.data, segments),

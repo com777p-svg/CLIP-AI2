@@ -140,3 +140,19 @@ export async function controlGetCollectiveEditorialGuidance() {
   if (!response.ok || !payload.ok) throw new Error(payload.error || 'تعذر تحميل الخبرة الجماعية.');
   return payload.patterns || [];
 }
+
+
+export async function controlWithdrawCollectiveEditorialParticipation() {
+  requireFirebase();
+  const user = auth.currentUser;
+  if (!user) throw new Error('سجّل الدخول أولاً لإيقاف المشاركة وحذف مساهماتك.');
+  const token = await user.getIdToken();
+  const endpoint = 'https://us-central1-' + firebaseConfig.projectId + '.cloudfunctions.net/withdrawCollectiveEditorialParticipation';
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token }
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload.ok) throw new Error(payload.error || 'تعذر حذف مساهماتك الجماعية.');
+  return payload;
+}

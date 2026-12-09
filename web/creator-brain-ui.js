@@ -176,7 +176,7 @@ byId('brainAiAnalyzeBtn')?.addEventListener('click', async event => {
     const segments = brainState.segments.map(s => ({ start: Number(s.start), end: Number(s.end), text: String(s.text || '') }));
     let visualFrames = [];
     if (wantsVision) { const video = document.getElementById('videoPreview'); const localCandidates = brainState.localReview?.moments || []; const times = [...localCandidates.map(item => (Number(item.start) + Number(item.end)) / 2), ...brainState.scenes.map(item => Number(item.time))]; visualFrames = await extractVisualEvidenceFrames(video, times, { maxFrames: 6, maxDimension: 384, quality: 0.48 }); if (!visualFrames.length) throw new Error('لم نتمكن من استخراج صور صالحة. تأكد من اختيار الفيديو نفسه في المعاينة.'); }
-    const result = await controlAnalyzeWithAI(segments, brainState.scenes, visualFrames);
+    const result = await controlAnalyzeWithAI(segments, brainState.scenes, visualFrames, brainState.localReview?.moments || []);
     const fusion = fuseBrainAnalyses({
       localMoments: brainState.localReview?.moments || [],
       providerMoments: result.analysis.moments.map(moment => ({

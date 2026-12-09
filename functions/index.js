@@ -227,9 +227,11 @@ export const withdrawCollectiveEditorialParticipation = onRequest({
         transaction.set(statsRef, next);
       });
     }
-    const batch = db.batch();
-    for (const contribution of snapshot.docs) batch.delete(contribution.ref);
-    await batch.commit();
+    for (let offset = 0; offset < snapshot.docs.length; offset += 450) {
+      const batch = db.batch();
+      for (const contribution of snapshot.docs.slice(offset, offset + 450)) batch.delete(contribution.ref);
+      await batch.commit();
+    }
     return json(res, 200, { ok: true, withdrawn: snapshot.size });
   } catch {
     return json(res, 500, { ok: false, error: "تعذر حذف مساهماتك من التعلم الجماعي." });

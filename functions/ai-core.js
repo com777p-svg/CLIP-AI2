@@ -47,22 +47,41 @@ export function validateAnalysisInput(body) {
     excerpt: clean(item?.excerpt || item?.summary || "").slice(0, 500),
     reason: clean(item?.reason || "").slice(0, 300)
   })).filter(item => Number.isFinite(item.start) && Number.isFinite(item.end) && item.start >= 0 && item.end > item.start) : [];
-  return { segments, scenes, frames, localMoments };
+  const editorialExamples = Array.isArray(body.editorialExamples) ? body.editorialExamples.slice(-8).map(example => ({
+    rating: ["strong", "average", "weak"].includes(example?.rating) ? example.rating : "average",
+    note: clean(example?.note).slice(0, 240),
+    moments: Array.isArray(example?.moments) ? example.moments.slice(0, 6).map(moment => ({
+      excerpt: clean(moment?.excerpt).slice(0, 240),
+      duration: Math.max(0, Math.min(600, Number(moment?.end) - Number(moment?.start)))
+    })).filter(moment => moment.duration > 0) : [],
+    edit: {
+      aspectRatio: ["9:16", "16:9", "1:1"].includes(example?.edit?.aspectRatio) ? example.edit.aspectRatio : "unknown",
+      framing: ["contain", "cover", "blur"].includes(example?.edit?.framing) ? example.edit.framing : "unknown",
+      fps: Math.max(1, Math.min(120, Number(example?.edit?.fps) || 30)),
+      brightness: Math.max(-1, Math.min(1, Number(example?.edit?.brightness) || 0)),
+      contrast: Math.max(0, Math.min(3, Number(example?.edit?.contrast) || 1)),
+      saturation: Math.max(0, Math.min(3, Number(example?.edit?.saturation) || 1)),
+      hasMusic: Boolean(example?.edit?.hasMusic)
+    }
+  })).filter(example => example.moments.length) : [];
+  return { segments, scenes, frames, localMoments, editorialExamples };
 }
 
-export function buildAnalysisPrompt({ segments, scenes, frames = [], localMoments = [] }) {
+export function buildAnalysisPrompt({ segments, scenes, frames = [], localMoments = [], editorialExamples = [] }) {
   return [
     "You are CLIP AI Brain, an editorial assistant for finding strong short-form video moments.",
     "Analyze the timestamped transcript and local visual-change measurements. If supplied, inspect the attached still frames as visual evidence. You have NOT heard the audio; transcript is the only speech evidence.",
     "Scene visualChangeScore is a rough frame-difference signal from CLIP AI local pre-scan, not an object/action/emotion label. Use it only as weak timing context.",
     "Return JSON only: {moments:[{start:number,end:number,hook:string,summary:string,reason:string,confidence:number,signals:string[],visualEvidence:string}],overallSummary:string,limitations:string[]}.",
     "Use CLIP AI local candidate moments below as proposals and weak priors, not unquestionable truth. Re-evaluate them against transcript and attached images; improve boundaries, merge duplicates, and add strong missed moments. Find up to 8 self-contained, context-complete moments. Prefer clear hooks, meaningful turns, useful explanations, humor explicitly present in the words, and strong conclusions.",
+    "EDITORIAL EXPERIENCE: The following are user-rated examples from previous completed edits. Learn patterns from strong vs weak examples, including selected moment characteristics, pacing/duration, aspect ratio, framing, color and music choices. Apply these as soft preferences, not rigid rules. Do not claim engagement or view metrics unless explicitly supplied.",
     "Use attached still frames to describe only visible subjects, actions, setting and visual context. Do not infer audio or events between frames. Never invent anything unsupported by transcript or images. Scene markers alone are not visual proof.",
     "Each reason must refer to evidence in the supplied transcript. Keep every timestamp within the transcript's overall time range. Confidence must be between 0 and 1.",
     "Write hook, summary, reason, overallSummary and limitations in Arabic. Preserve any quoted source text in its original language.",
     "TRANSCRIPT: " + JSON.stringify(segments),
     "SCENE MARKERS: " + JSON.stringify(scenes),
     "LOCAL CLIP AI CANDIDATES: " + JSON.stringify(localMoments),
+    "USER-RATED EDITORIAL EXAMPLES: " + JSON.stringify(editorialExamples),
     "ATTACHED FRAME TIMESTAMPS (images attached separately): " + JSON.stringify(frames.map(frame => ({ time: frame.time })))
   ].join("\n\n");
 }
@@ -153,12 +172,12 @@ async function callProvider(provider, prompt, env, fetchImpl, frames = []) {
   return { data: extractJson(text), model };
 }
 
-export async function analyzeWithProviders({ segments, scenes, frames = [], localMoments = [] }, options = {}) {
+export async function analyzeWithProviders({ segments, scenes, frames = [], localMoments = [], editorialExamples = [] }, options = {}) {
   const env = options.env || process.env;
   const fetchImpl = options.fetchImpl || fetch;
   const { order, configured } = getProviderOrder(env);
   if (!order.length) throw new Error("لم يتم إعداد أي مفتاح API لمزود AI في الخادم.");
-  const prompt = buildAnalysisPrompt({ segments, scenes, frames, localMoments });
+  const prompt = buildAnalysisPrompt({ segments, scenes, frames, localMoments, editorialExamples });
   const failures = [];
   for (const provider of order) {
     try {

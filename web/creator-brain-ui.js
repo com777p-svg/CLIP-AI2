@@ -18,7 +18,7 @@ function learnFromFeedback(moments) {
       const similarity = common / Math.max(1, Math.min(currentTokens.size, pastTokens.size));
       const sameRange = Math.abs(Number(item.start) - Number(moment.start)) <= 12 && Math.abs(Number(item.end) - Number(moment.end)) <= 18;
       return { ...item, similarity, matched: sameRange || (similarity >= 0.45 && common >= 2) };
-    }).filter(item => item.matched).sort((a, b) => Number(b.at || 0) - Number(a.at || 0));
+    }).filter(item => item.matched).sort((a, b) => Number(a.at || 0) - Number(b.at || 0));
     const match = candidates.at(-1);
     if (!match) return moment;
     const adjustment = match.decision === 'approved' ? 8 : -18;

@@ -222,3 +222,20 @@ export async function controlPublishVideoViaUploadPost(blob, title, platforms) {
   if (!publish.ok || !publishPayload.ok) throw new Error(publishPayload.error || 'تعذر إرسال الفيديو إلى Upload-Post.');
   return publishPayload;
 }
+
+
+export async function controlGetUploadPostPublishStatus(requestId) {
+  requireFirebase();
+  const user = auth.currentUser;
+  if (!user) throw new Error('سجّل الدخول أولاً.');
+  const token = await user.getIdToken();
+  const endpoint = 'https://us-central1-' + firebaseConfig.projectId + '.cloudfunctions.net/getUploadPostPublishStatus';
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ requestId })
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload.ok) throw new Error(payload.error || 'تعذر قراءة حالة النشر.');
+  return payload.status;
+}

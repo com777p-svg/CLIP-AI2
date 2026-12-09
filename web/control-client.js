@@ -11,5 +11,6 @@ export {
   controlSignOut,
   controlAnalyzeWithAI,
   controlSubmitCollectiveEditorialFeedback,
-  controlGetCollectiveEditorialGuidance
+  controlGetCollectiveEditorialGuidance,
+  controlWithdrawCollectiveEditorialParticipation
 } from './firebase-client.js';

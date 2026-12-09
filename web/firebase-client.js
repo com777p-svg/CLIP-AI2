@@ -156,3 +156,43 @@ export async function controlWithdrawCollectiveEditorialParticipation() {
   if (!response.ok || !payload.ok) throw new Error(payload.error || 'تعذر حذف مساهماتك الجماعية.');
   return payload;
 }
+
+
+const TRAINING_CONSENT_VERSION = '2026-12-09-training-v1';
+async function trainingRequest(endpointName, body) {
+  requireFirebase();
+  const user = auth.currentUser;
+  if (!user) throw new Error('سجّل الدخول أولاً لإدارة فيديوهات التدريب.');
+  const token = await user.getIdToken();
+  const endpoint = 'https://us-central1-' + firebaseConfig.projectId + '.cloudfunctions.net/' + endpointName;
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify(body || {})
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !payload.ok) throw new Error(payload.error || 'تعذر تنفيذ طلب فيديو التدريب.');
+  return payload;
+}
+
+export async function controlSubmitTrainingVideo(file) {
+  if (!(file instanceof File)) throw new Error('اختر فيديو صالحًا أولاً.');
+  const request = await trainingRequest('createTrainingVideoUpload', {
+    trainingConsent: true,
+    consentVersion: TRAINING_CONSENT_VERSION,
+    rightsConfirmed: true,
+    contentType: file.type,
+    sizeBytes: file.size
+  });
+  const upload = await fetch(request.uploadUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': file.type },
+    body: file
+  });
+  if (!upload.ok) throw new Error('تعذر رفع الفيديو إلى مساحة التدريب الخاصة.');
+  return trainingRequest('confirmTrainingVideoUpload', { uploadId: request.uploadId });
+}
+
+export async function controlWithdrawTrainingVideo(uploadId) {
+  return trainingRequest('withdrawTrainingVideo', { uploadId });
+}

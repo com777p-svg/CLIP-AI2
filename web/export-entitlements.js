@@ -9,7 +9,7 @@ export function getCoinBalance() {
   return 0;
 }
 
-export function getFreeExportPlan({ isSubscriber = false, coinBalance = 0, clips = [], selectedClipId = null } = {}) {
+export function getFreeExportPlan({ isSubscriber = false, coinBalance = 0, clips = [], selectedClipId = null, betaMode = false } = {}) {
   if (isSubscriber) {
     return { allowed: clips.length > 0, tier: 'subscriber', clips: clips.filter(Boolean), maxSeconds: Infinity, watermark: false, adRequired: false, reason: clips.length ? null : 'أضف فيديو أولاً.' };
   }
@@ -30,8 +30,9 @@ export function getFreeExportPlan({ isSubscriber = false, coinBalance = 0, clips
     clips: [{ ...chosen, start, end }],
     maxSeconds: FREE_EXPORT_MAX_SECONDS,
     watermark: true,
-    adRequired: true,
-    adProviderReady: false,
+    adRequired: !betaMode,
+    adProviderReady: Boolean(betaMode),
+    betaMode: Boolean(betaMode),
     coinBalance: Math.max(0, Number(coinBalance) || 0),
     reason: null
   };

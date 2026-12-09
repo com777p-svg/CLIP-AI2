@@ -179,6 +179,20 @@ byId('buildBrainPackage')?.addEventListener('click', () => {
   try { buildPackage(); } catch (error) { setStatus('brainStatus', error.message, true); }
 });
 byId('downloadBrainPackage')?.addEventListener('click', downloadPackage);
+byId('createAiClipsBtn')?.addEventListener('click', () => {
+  const moments = [...document.querySelectorAll('[data-moment-index]:checked')]
+    .map(input => brainState.review?.moments[Number(input.dataset.momentIndex)])
+    .filter(moment => moment && Number.isFinite(Number(moment.start)) && Number.isFinite(Number(moment.end)) && Number(moment.end) > Number(moment.start))
+    .map(moment => ({ start: Number(moment.start), end: Number(moment.end), score: Number(moment.score) || 0 }));
+  if (!moments.length) { setStatus('brainStatus', 'اختر لحظة AI واحدة على الأقل قبل إنشاء المقاطع.', true); return; }
+  window.dispatchEvent(new CustomEvent('clipai:create-clips-from-ai', { detail: { moments } }));
+});
+window.addEventListener('clipai:ai-clips-created', event => {
+  const count = Number(event.detail?.created) || 0;
+  if (count) setStatus('brainStatus', 'أُضيفت ' + count + ' مقاطع AI إلى الخط الزمني. راجعها ثم صدّر المقطع الذي تريد اختباره.');
+  else setStatus('brainStatus', event.detail?.error || 'لم نتمكن من إنشاء مقاطع من الاختيارات الحالية.', true);
+});
+
 byId('brainAnalyzeBtn')?.addEventListener('click', () => {
   if (!brainState.segments.length) {
     setStatus('brainStatus', 'استورد فيديو ثم نفّذ التفريغ المحلي من المحرر أولاً.', true);

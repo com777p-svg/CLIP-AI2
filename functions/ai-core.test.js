@@ -135,3 +135,12 @@ test("validates and includes user-rated editorial examples in the provider promp
   assert.match(prompt, /USER-RATED EDITORIAL EXAMPLES/);
   assert.match(prompt, /good pacing/);
 });
+
+
+test("keeps clip order and pacing from editorial examples", () => {
+  const input = validateAnalysisInput({
+    segments: [{ start: 0, end: 5, text: "test" }],
+    editorialExamples: [{ rating: "strong", moments: [{ excerpt: "good cut", duration: 10 }], edit: { clipRanges: [{ order: 1, start: 0, end: 8 }, { order: 2, start: 30, end: 42 }] } }]
+  });
+  assert.deepEqual(input.editorialExamples[0].edit.clipRanges, [{ order: 1, duration: 8 }, { order: 2, duration: 12 }]);
+});

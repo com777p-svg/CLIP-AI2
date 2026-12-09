@@ -142,6 +142,8 @@ test("keeps clip order and pacing from editorial examples", () => {
     segments: [{ start: 0, end: 5, text: "test" }],
     editorialExamples: [{ rating: "strong", moments: [{ start: 0, end: 10, excerpt: "good cut", visualEvidence: "clear action in foreground", localScore: 87 }], edit: { clipRanges: [{ order: 1, start: 0, end: 8 }, { order: 2, start: 30, end: 42 }] } }]
   });
+  assert.equal(input.editorialExamples[0].moments[0].visualEvidence, "clear action in foreground");
+  assert.equal(input.editorialExamples[0].moments[0].localScore, 87);
   assert.deepEqual(input.editorialExamples[0].edit.clipRanges, [{ order: 1, duration: 8 }, { order: 2, duration: 12 }]);
 });
 

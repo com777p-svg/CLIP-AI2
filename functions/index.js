@@ -4,6 +4,7 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { defineSecret } from "firebase-functions/params";
 import { onRequest } from "firebase-functions/v2/https";
 import { analyzeWithProviders, validateAnalysisInput } from "./ai-core.js";
+import { normalizeCollectiveFeedback, collectiveBucketUpdate, presentCollectiveGuidance } from "./collective-learning.js";
 
 if (!getApps().length) initializeApp();
 const db = getFirestore();
@@ -78,5 +79,98 @@ export const analyzeVideoWithAI = onRequest({
       error: String(error.message || "تعذر تحليل AI."),
       providerErrors: Array.isArray(error.providerErrors) ? error.providerErrors : []
     });
+  }
+});
+
+
+async function verifyRequestUser(req) {
+  const authorization = String(req.get("authorization") || "");
+  const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!token) throw new Error("AUTH_REQUIRED");
+  return getAuth().verifyIdToken(token, true);
+}
+
+async function consumeCollectiveQuota(uid) {
+  const ref = db.collection("_clipAiCollectiveUsage").doc(uid);
+  const day = new Date().toISOString().slice(0, 10);
+  await db.runTransaction(async transaction => {
+    const snapshot = await transaction.get(ref);
+    const current = snapshot.exists ? snapshot.data() : {};
+    const count = current.day === day ? Number(current.count) || 0 : 0;
+    if (count >= 30) throw new Error("وصلت إلى حد مشاركة الخبرات اليومي.");
+    transaction.set(ref, { day, count: count + 1, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  });
+}
+
+export const submitCollectiveEditorialFeedback = onRequest({
+  region: "us-central1",
+  timeoutSeconds: 30,
+  memory: "256MiB",
+  cors: true
+}, async (req, res) => {
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  if (req.method !== "POST") return json(res, 405, { ok: false, error: "Method not allowed." });
+  let user;
+  try {
+    user = await verifyRequestUser(req);
+  } catch {
+    return json(res, 401, { ok: false, error: "سجّل الدخول أولاً لمشاركة الخبرة." });
+  }
+
+  let examples;
+  try {
+    const size = Buffer.byteLength(JSON.stringify(req.body || {}), "utf8");
+    if (size > 30000) return json(res, 413, { ok: false, error: "بيانات المشاركة أكبر من الحد المسموح." });
+    examples = normalizeCollectiveFeedback(req.body);
+  } catch (error) {
+    return json(res, 400, { ok: false, error: String(error.message || "بيانات المشاركة غير صالحة.") });
+  }
+
+  try {
+    await consumeCollectiveQuota(user.uid);
+    for (const example of examples) {
+      const ref = db.collection("_clipAiCollectiveStats").doc(example.bucket);
+      await db.runTransaction(async transaction => {
+        const snapshot = await transaction.get(ref);
+        const next = collectiveBucketUpdate(snapshot.exists ? snapshot.data() : {}, example);
+        transaction.set(ref, {
+          ...next,
+          bucket: example.bucket,
+          aspectRatio: example.aspectRatio,
+          framing: example.framing,
+          qualityBand: example.qualityBand,
+          fpsBand: example.fpsBand,
+          durationBand: example.durationBand,
+          hasMusic: example.hasMusic,
+          watermark: example.watermark,
+          updatedAt: FieldValue.serverTimestamp()
+        });
+      });
+    }
+    return json(res, 200, { ok: true, accepted: examples.length, stored: "aggregated-anonymous-patterns" });
+  } catch (error) {
+    return json(res, 429, { ok: false, error: String(error.message || "تعذر حفظ الخبرة الجماعية.") });
+  }
+});
+
+export const getCollectiveEditorialGuidance = onRequest({
+  region: "us-central1",
+  timeoutSeconds: 20,
+  memory: "256MiB",
+  cors: true
+}, async (req, res) => {
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  if (req.method !== "GET") return json(res, 405, { ok: false, error: "Method not allowed." });
+  try {
+    await verifyRequestUser(req);
+  } catch {
+    return json(res, 401, { ok: false, error: "سجّل الدخول أولاً لقراءة الخبرة الجماعية." });
+  }
+  try {
+    const snapshot = await db.collection("_clipAiCollectiveStats").orderBy("total", "desc").limit(30).get();
+    const patterns = presentCollectiveGuidance(snapshot.docs.map(doc => ({ id: doc.id, data: doc.data() })));
+    return json(res, 200, { ok: true, patterns, learningMode: "aggregated-editorial-patterns" });
+  } catch (error) {
+    return json(res, 500, { ok: false, error: "تعذر تحميل الخبرة الجماعية." });
   }
 });

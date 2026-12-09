@@ -10,7 +10,21 @@ const FEEDBACK_KEY = 'clipai-editorial-feedback-v1';
 const EDITORIAL_KEY = 'clipai-editorial-examples-v1';
 function readEditorialExamples() { try { const value = JSON.parse(localStorage.getItem(EDITORIAL_KEY) || '[]'); return Array.isArray(value) ? value.slice(-60) : []; } catch { return []; } }
 function applyAllLearning(moments) { return applyEditorialLearning(learnFromFeedback(moments), readEditorialExamples()); }
-function selectedTrainingMoments() { return [...document.querySelectorAll('[data-moment-index]:checked')].map(input => brainState.review?.moments[Number(input.dataset.momentIndex)]).filter(Boolean); }
+function selectedTrainingMoments(exportDetail = null) {
+  const checked = [...document.querySelectorAll('[data-moment-index]:checked')].map(input => brainState.review?.moments[Number(input.dataset.momentIndex)]).filter(Boolean);
+  const exported = Array.isArray(exportDetail?.clips) ? exportDetail.clips : [];
+  if (!exported.length) return checked;
+  const selected = checked.filter(moment => exported.some(clip => {
+    const overlap = Math.max(0, Math.min(Number(moment.end), Number(clip.end)) - Math.max(Number(moment.start), Number(clip.start)));
+    const shorter = Math.min(Number(moment.end) - Number(moment.start), Number(clip.end) - Number(clip.start));
+    return shorter > 0 && overlap / shorter >= 0.35;
+  }));
+  if (selected.length) return selected;
+  return exported.map((clip, index) => {
+    const words = brainState.segments.filter(segment => Number(segment.start) < Number(clip.end) && Number(segment.end) > Number(clip.start)).map(segment => segment.text).join(' ').slice(0, 500);
+    return { id: 'exported-edit-' + index, start: Number(clip.start), end: Number(clip.end), excerpt: words, score: 50, reason: 'اختيار فعلي من خط المونتاج قبل التصدير.' };
+  }).filter(moment => moment.end > moment.start);
+}
 function refreshEditorialStatus() { const examples = readEditorialExamples(); const summary = summarizeEditorialExperience(examples); const node = byId('editorialLearningStatus'); if (node) node.textContent = summary ? 'ذاكرة المونتاج: ' + examples.length + ' أمثلة محفوظة · ' + summary.examples + ' ناجحة · النمط الأكثر نجاحًا: ' + summary.preferredAspectRatio + ' / ' + summary.preferredFraming + ' · ' + summary.preferredFps + 'fps. ستؤثر في ترتيب الترشيحات التالية.' : 'لم تُسجل أمثلة مونتاج نهائية بعد. صدّر مقطعًا ثم قيّم النتيجة كي يبدأ CLIP AI بالتعلم من طريقة تحريرك.';
   const applyButton = byId('applyLearnedStyle'); if (applyButton) applyButton.disabled = !summary;
   if (summary) window.clipAiLearnedStyle = summary; }
@@ -106,7 +120,7 @@ function downloadPackage() {
 }
 window.addEventListener('clipai:export-complete', event => {
   brainState.pendingExport = event.detail || null;
-  brainState.pendingTrainingMoments = selectedTrainingMoments();
+  brainState.pendingTrainingMoments = selectedTrainingMoments(brainState.pendingExport);
   const panel = byId('editorialLearningPanel'); if (panel) panel.hidden = false;
   setStatus('editorialLearningStatus', 'تم تصدير المونتاج. قيّم النتيجة النهائية الآن؛ سنحفظ اللحظات المختارة وإعدادات القص والألوان والصوت والأبعاد مع تقييمك.');
 });

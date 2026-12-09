@@ -73,9 +73,10 @@ export function buildAnalysisPrompt({ segments, scenes, frames = [], localMoment
     "You are CLIP AI Brain, an editorial assistant for finding strong short-form video moments.",
     "Analyze the timestamped transcript and local visual-change measurements. If supplied, inspect the attached still frames as visual evidence. You have NOT heard the audio; transcript is the only speech evidence.",
     "Scene visualChangeScore is a rough frame-difference signal from CLIP AI local pre-scan, not an object/action/emotion label. Use it only as weak timing context.",
-    "Return JSON only: {moments:[{start:number,end:number,hook:string,summary:string,reason:string,confidence:number,signals:string[],visualEvidence:string}],overallSummary:string,limitations:string[]}.",
+    "Return JSON only: {moments:[{start:number,end:number,hook:string,summary:string,reason:string,confidence:number,signals:string[],visualEvidence:string}],editorialGuidance:{hookStrategy:string,pacing:string,sequence:string,framing:string,subtitles:string,audio:string,effects:string},overallSummary:string,limitations:string[]}.",
     "Use CLIP AI local candidate moments below as proposals and weak priors, not unquestionable truth. Re-evaluate them against transcript and attached images; improve boundaries, merge duplicates, and add strong missed moments. Find up to 8 self-contained, context-complete moments. Prefer clear hooks, meaningful turns, useful explanations, humor explicitly present in the words, and strong conclusions.",
-    "EDITORIAL EXPERIENCE: The following are user-rated examples from previous completed edits. Learn patterns from strong vs weak examples, including selected moment characteristics, pacing/duration, aspect ratio, framing, color and music choices. Apply these as soft preferences, not rigid rules. Do not claim engagement or view metrics unless explicitly supplied.",
+    "EDITORIAL EXPERIENCE: The following are user-rated examples from previous completed edits. Learn patterns from strong vs weak examples, including selected moment characteristics, pacing/duration, clip order, aspect ratio, framing, color and music choices. Apply these as soft preferences, not rigid rules. Do not claim engagement or view metrics unless explicitly supplied.",
+    "Also return practical editorial guidance: hook strategy, pacing, clip sequence, framing/crop, subtitle treatment, audio mix and effects. Base recommendations on the supplied evidence and learned examples. Do not claim a feature was applied; these are suggestions for the editor to review. Keep the original spoken audio; do not recommend dubbing.",
     "Use attached still frames to describe only visible subjects, actions, setting and visual context. Do not infer audio or events between frames. Never invent anything unsupported by transcript or images. Scene markers alone are not visual proof.",
     "Each reason must refer to evidence in the supplied transcript or attached still frames; identify which kind of evidence supports the claim. Keep every timestamp within the transcript's overall time range. Confidence must be between 0 and 1.",
     "Write hook, summary, reason, overallSummary and limitations in Arabic. Preserve any quoted source text in its original language.",
@@ -118,6 +119,15 @@ export function normalizeAnalysis(data, segments) {
   return {
     moments,
     overallSummary: clean(data.overallSummary).slice(0, 1200),
+    editorialGuidance: {
+      hookStrategy: clean(data.editorialGuidance?.hookStrategy).slice(0, 400),
+      pacing: clean(data.editorialGuidance?.pacing).slice(0, 400),
+      sequence: clean(data.editorialGuidance?.sequence).slice(0, 400),
+      framing: clean(data.editorialGuidance?.framing).slice(0, 400),
+      subtitles: clean(data.editorialGuidance?.subtitles).slice(0, 400),
+      audio: clean(data.editorialGuidance?.audio).slice(0, 400),
+      effects: clean(data.editorialGuidance?.effects).slice(0, 400)
+    },
     limitations: Array.isArray(data.limitations) ? data.limitations.map(clean).filter(Boolean).slice(0, 8) : []
   };
 }

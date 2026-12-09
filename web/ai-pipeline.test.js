@@ -89,3 +89,31 @@ test('provider-only result remains clearly marked when local engine has no match
   assert.equal(result.moments[0].fusion, 'provider-only');
   assert.equal(result.moments[0].score, 70);
 });
+
+
+import { createEditorialExample, applyEditorialLearning, summarizeEditorialExperience } from './editorial-learning.js';
+
+test('learns from a successful exported edit and boosts similar future moments', () => {
+  const example = createEditorialExample({
+    rating: 'strong',
+    moments: [{ start: 10, end: 28, excerpt: 'final dramatic victory and celebration', score: 82 }],
+    edit: { aspectRatio: '9:16', quality: 720, framing: 'cover', fps: 30, brightness: 0.05, contrast: 1.1, saturation: 1.15, hasMusic: true, musicVolume: 0.2, clipCount: 1, totalDuration: 18 }
+  });
+  const ranked = applyEditorialLearning([
+    { start: 30, end: 48, excerpt: 'dramatic victory and celebration at the end', score: 60 },
+    { start: 50, end: 68, excerpt: 'quiet introduction and explanation', score: 60 }
+  ], [example]);
+  assert.ok(ranked[0].score > 60);
+  assert.equal(ranked[0].editorialLearning.strongestExample, 'strong');
+  assert.equal(summarizeEditorialExperience([example]).preferredAspectRatio, '9:16');
+});
+
+test('weak exported edits become negative learning examples', () => {
+  const example = createEditorialExample({
+    rating: 'weak',
+    moments: [{ start: 0, end: 20, excerpt: 'slow introduction with no payoff' }],
+    edit: { aspectRatio: '16:9', framing: 'contain', quality: 720, fps: 30 }
+  });
+  const ranked = applyEditorialLearning([{ start: 2, end: 22, excerpt: 'slow introduction without a payoff', score: 75 }], [example]);
+  assert.ok(ranked[0].score < 75);
+});

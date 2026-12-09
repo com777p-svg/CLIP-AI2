@@ -49,7 +49,9 @@
               <section id="editorialLearningPanel" class="editorial-learning" hidden>
                 <b>ذاكرة خبرة المونتاج — علّم CLIP AI من النتيجة النهائية</b>
                 <p>بعد تصدير الفيديو، قيّم المونتاج ككل. سنربط اختيار اللحظات بإعدادات القص والأبعاد والألوان والصوت، ثم نستخدم الأمثلة لتحسين المشاريع التالية.</p>
-                <label class="visual-consent"><input id="collectiveLearningConsent" type="checkbox"> أوافق على مشاركة تقييم المونتاج وإعداداته مع CLIP AI بشكل مجمّع لتحسين خبرة جميع المستخدمين (اختياري؛ لن نرسل الفيديو أو نص التفريغ أو ملاحظتك الخاصة).</label>\n                <button id="withdrawCollectiveLearning" type="button" class="secondary-btn">إيقاف المشاركة وحذف مساهماتي السابقة</button>\n                <label for="editorialRating">كيف كانت نتيجة المونتاج؟</label>
+                <label class="visual-consent"><input id="collectiveLearningConsent" type="checkbox"> أوافق على مشاركة تقييم المونتاج وإعداداته مع CLIP AI بشكل مجمّع لتحسين خبرة جميع المستخدمين (اختياري؛ لن نرسل الفيديو أو نص التفريغ أو ملاحظتك الخاصة).</label>
+                <button id="withdrawCollectiveLearning" type="button" class="secondary-btn">إيقاف المشاركة وحذف مساهماتي السابقة</button>
+                <label for="editorialRating">كيف كانت نتيجة المونتاج؟</label>
                 <select id="editorialRating"><option value="">اختر التقييم</option><option value="strong">قوي وناجح</option><option value="average">متوسط</option><option value="weak">ضعيف ويحتاج تحسينًا</option></select>
                 <label for="editorialNote">لماذا نجح أو لم ينجح؟ (اختياري)</label>
                 <textarea id="editorialNote" rows="2" maxlength="500" placeholder="مثال: البداية جذابة، القص سريع، لكن النهاية تحتاج سياقًا..."></textarea>
@@ -110,7 +112,8 @@
           <aside class="inspector">
             <h3>إعدادات المشروع</h3>
             <div class="setting-group"><label for="aspectSelect">نسبة الأبعاد</label><select id="aspectSelect"><option value="16:9">16:9 — أفقي</option><option value="9:16">9:16 — عمودي</option><option value="1:1">1:1 — مربع</option></select></div>
-            <div class="setting-group"><label for="qualitySelect">جودة التصدير</label><select id="qualitySelect"><option value="720">720p — موصى بها</option><option value="1080">1080p</option><option value="480">480p</option></select></div>\n            <div class="setting-group"><label for="framingSelect">تأطير الفيديو</label><select id="framingSelect"><option value="contain">إظهار الإطار كاملًا</option><option value="cover">ملء الشاشة بقص مركزي</option></select><small class="setting-note">القص المركزي قد يخفي أجزاء من الصورة؛ راجع المعاينة قبل التصدير.</small></div>
+            <div class="setting-group"><label for="qualitySelect">جودة التصدير</label><select id="qualitySelect"><option value="720">720p — موصى بها</option><option value="1080">1080p</option><option value="480">480p</option></select></div>
+            <div class="setting-group"><label for="framingSelect">تأطير الفيديو</label><select id="framingSelect"><option value="contain">إظهار الإطار كاملًا</option><option value="cover">ملء الشاشة بقص مركزي</option></select><small class="setting-note">القص المركزي قد يخفي أجزاء من الصورة؛ راجع المعاينة قبل التصدير.</small></div>
             <div class="setting-group"><label for="fpsSelect">معدل الإطارات</label><select id="fpsSelect"><option value="30">30 FPS</option><option value="25">25 FPS</option><option value="60">60 FPS</option></select></div>
             <div class="setting-group effect-setting"><label for="brightness">السطوع <output id="brightnessValue">0</output></label><input id="brightness" type="range" min="-0.2" max="0.2" step="0.01" value="0"></div>
             <div class="setting-group effect-setting"><label for="contrast">التباين <output id="contrastValue">1.00</output></label><input id="contrast" type="range" min="0.5" max="1.5" step="0.05" value="1"></div>

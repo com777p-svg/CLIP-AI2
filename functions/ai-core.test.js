@@ -156,3 +156,22 @@ test("normalizes practical editorial guidance separately from selected moments",
   assert.equal(result.editorialGuidance.pacing, "احذف التوقفات الطويلة");
   assert.equal(result.editorialGuidance.framing, "قص عمودي مع إبقاء العنصر المهم");
 });
+
+
+test("validates and passes anonymized collective editorial patterns into the AI prompt", () => {
+  const input = validateAnalysisInput({
+    segments: [{ start: 0, end: 8, text: "A strong moment" }],
+    collectiveGuidance: [{
+      pattern: "9:16_cover_medium_standard_short_music_clean",
+      sampleCount: 24,
+      strongRate: 0.75,
+      weakRate: 0.08,
+      preferred: { averageClipDuration: 12, brightness: 0.1, contrast: 1.1, saturation: 1.2, musicVolume: 0.2 }
+    }]
+  });
+  assert.equal(input.collectiveGuidance.length, 1);
+  assert.equal(input.collectiveGuidance[0].sampleCount, 24);
+  const prompt = buildAnalysisPrompt(input);
+  assert.match(prompt, /ANONYMIZED COLLECTIVE EDITORIAL PATTERNS/);
+  assert.match(prompt, /9:16_cover_medium_standard_short_music_clean/);
+});

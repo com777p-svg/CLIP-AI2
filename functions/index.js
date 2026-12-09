@@ -92,6 +92,21 @@ async function verifyRequestUser(req) {
   return getAuth().verifyIdToken(token, true);
 }
 
+async function consumeTrainingUploadQuota(uid, bytes) {
+  const ref = db.collection("_clipAiTrainingUsage").doc(uid);
+  const day = new Date().toISOString().slice(0, 10);
+  await db.runTransaction(async transaction => {
+    const snapshot = await transaction.get(ref);
+    const current = snapshot.exists ? snapshot.data() : {};
+    const uploads = current.day === day ? Number(current.uploads) || 0 : 0;
+    const totalBytes = current.day === day ? Number(current.bytes) || 0 : 0;
+    if (uploads >= 3 || totalBytes + bytes > 500 * 1024 * 1024) {
+      throw new Error("وصلت إلى حد رفع التدريب اليومي: 3 فيديوهات وبإجمالي 500 ميجابايت.");
+    }
+    transaction.set(ref, { day, uploads: uploads + 1, bytes: totalBytes + bytes, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  });
+}
+
 async function consumeCollectiveQuota(uid) {
   const ref = db.collection("_clipAiCollectiveUsage").doc(uid);
   const day = new Date().toISOString().slice(0, 10);
@@ -260,6 +275,7 @@ export const createTrainingVideoUpload = onRequest({
   catch (error) { return json(res, 400, { ok: false, error: String(error.message || "بيانات التدريب غير صالحة.") }); }
 
   try {
+    await consumeTrainingUploadQuota(user.uid, input.sizeBytes);
     const bucket = getStorage().bucket();
     if (!bucket.name) throw new Error("لم يتم إعداد Firebase Storage لهذا المشروع.");
     const ref = db.collection("_clipAiTrainingUploads").doc();
@@ -283,7 +299,6 @@ export const createTrainingVideoUpload = onRequest({
       status: "awaiting-upload",
       reviewStatus: "pending-human-review",
       createdAt: FieldValue.serverTimestamp(),
-      retentionDays: 30
     });
     return json(res, 200, { ok: true, uploadId: ref.id, uploadUrl, objectPath, expiresInSeconds: 900 });
   } catch (error) {

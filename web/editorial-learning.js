@@ -34,11 +34,11 @@ export function createEditorialExample({ moments = [], edit = {}, rating, note =
 export function applyEditorialLearning(moments = [], examples = []) {
   const usable = examples.filter(example => example && ["strong", "average", "weak"].includes(example.rating));
   return moments.map(moment => {
-    const words = tokenize(moment.excerpt || moment.summary || moment.hook);
+    const words = tokenize([moment.excerpt, moment.visualEvidence, moment.reason, moment.hook].filter(Boolean).join(" "));
     const duration = Math.max(0.1, Number(moment.end) - Number(moment.start));
     const matches = usable.map(example => {
       const best = example.moments.reduce((result, sample) => {
-        const pastWords = tokenize(sample.excerpt);
+        const pastWords = tokenize([sample.excerpt, sample.visualEvidence].filter(Boolean).join(" "));
         const overlap = [...words].filter(word => pastWords.has(word)).length;
         const similarity = overlap / Math.max(1, Math.min(words.size, pastWords.size));
         const durationFit = Math.max(0, 1 - Math.abs(duration - (sample.end - sample.start)) / Math.max(duration, sample.end - sample.start, 1));

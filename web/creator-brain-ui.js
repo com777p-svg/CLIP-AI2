@@ -2,7 +2,7 @@ import { buildBrainReview, buildCreatorPackageDraft } from './brain-workflow.js'
 import { fuseBrainAnalyses } from './ai-pipeline.js';
 import { extractVisualEvidenceFrames } from './visual-evidence.js';
 import { createEditorialExample, applyEditorialLearning, summarizeEditorialExperience } from './editorial-learning.js';
-import { controlHealth, controlSignIn, controlSignInWithGoogle, controlSignUp, controlGetMe, controlSignOut, controlAnalyzeWithAI, controlSubmitCollectiveEditorialFeedback, controlGetCollectiveEditorialGuidance, controlWithdrawCollectiveEditorialParticipation, controlSubmitTrainingVideo, controlPublishVideoViaUploadPost } from './control-client.js';
+import { controlHealth, controlSignIn, controlSignInWithGoogle, controlSignUp, controlGetMe, controlSignOut, controlAnalyzeWithAI, controlSubmitCollectiveEditorialFeedback, controlGetCollectiveEditorialGuidance, controlWithdrawCollectiveEditorialParticipation, controlSubmitTrainingVideo, controlPublishVideoViaUploadPost, controlGetUploadPostPublishStatus } from './control-client.js';
 
 const byId = id => document.getElementById(id);
 const brainState = { review: null, localReview: null, packageDraft: null, segments: [], scenes: [], pendingExport: null, pendingTrainingMoments: [], editorialGuidance: null, pendingPublishBlob: null };
@@ -137,6 +137,18 @@ window.addEventListener('clipai:export-complete', event => {
 });
 byId('saveEditorialLearning')?.addEventListener('click', saveEditorialExample);
 
+byId('checkUploadPostStatus')?.addEventListener('click', async event => {
+  const requestId = brainState.lastUploadPostRequestId;
+  if (!requestId) { setStatus('uploadPostStatus', 'لا يوجد طلب نشر للتحقق منه.', true); return; }
+  const button = event.currentTarget; button.disabled = true;
+  try {
+    const status = await controlGetUploadPostPublishStatus(requestId);
+    setStatus('uploadPostStatus', 'آخر حالة من Upload-Post: ' + JSON.stringify(status).slice(0, 1600));
+  } catch (error) {
+    setStatus('uploadPostStatus', error.message || 'تعذر التحقق من حالة النشر.', true);
+  } finally { button.disabled = false; }
+});
+
 byId('publishWithUploadPost')?.addEventListener('click', async event => {
   const blob = brainState.pendingPublishBlob;
   if (!(blob instanceof Blob)) { setStatus('uploadPostStatus', 'صدّر MP4 أولاً.', true); return; }
@@ -148,6 +160,8 @@ byId('publishWithUploadPost')?.addEventListener('click', async event => {
   const button = event.currentTarget; button.disabled = true; button.textContent = 'جارٍ الإرسال إلى Upload-Post...';
   try {
     const result = await controlPublishVideoViaUploadPost(blob, title, platforms);
+    brainState.lastUploadPostRequestId = result.requestId || null;
+    const statusButton = byId('checkUploadPostStatus'); if (statusButton) statusButton.disabled = !brainState.lastUploadPostRequestId;
     setStatus('uploadPostStatus', result.message + (result.requestId ? ' رقم الطلب: ' + result.requestId : ''));
   } catch (error) {
     setStatus('uploadPostStatus', error.message || 'تعذر النشر عبر Upload-Post.', true);

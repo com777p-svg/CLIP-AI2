@@ -57,11 +57,16 @@ export function validateAnalysisInput(body) {
     edit: {
       aspectRatio: ["9:16", "16:9", "1:1"].includes(example?.edit?.aspectRatio) ? example.edit.aspectRatio : "unknown",
       framing: ["contain", "cover", "blur"].includes(example?.edit?.framing) ? example.edit.framing : "unknown",
+      quality: Math.max(144, Math.min(2160, Number(example?.edit?.quality) || 720)),
       fps: Math.max(1, Math.min(120, Number(example?.edit?.fps) || 30)),
       brightness: Math.max(-1, Math.min(1, Number(example?.edit?.brightness) || 0)),
       contrast: Math.max(0, Math.min(3, Number(example?.edit?.contrast) || 1)),
       saturation: Math.max(0, Math.min(3, Number(example?.edit?.saturation) || 1)),
       hasMusic: Boolean(example?.edit?.hasMusic),
+      musicVolume: Math.max(0, Math.min(1, Number(example?.edit?.musicVolume) || 0)),
+      watermark: Boolean(example?.edit?.watermark),
+      clipCount: Math.max(1, Math.min(100, Number(example?.edit?.clipCount) || 1)),
+      totalDuration: Math.max(0, Math.min(3600, Number(example?.edit?.totalDuration) || 0)),
       clipRanges: Array.isArray(example?.edit?.clipRanges) ? example.edit.clipRanges.slice(0, 12).map(clip => ({ order: Math.max(1, Math.min(12, Number(clip.order) || 1)), duration: Math.max(0, Math.min(600, Number(clip.end) - Number(clip.start))) })).filter(clip => clip.duration > 0) : []
     }
   })).filter(example => example.moments.length) : [];

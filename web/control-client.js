@@ -12,5 +12,7 @@ export {
   controlAnalyzeWithAI,
   controlSubmitCollectiveEditorialFeedback,
   controlGetCollectiveEditorialGuidance,
-  controlWithdrawCollectiveEditorialParticipation
+  controlWithdrawCollectiveEditorialParticipation,
+  controlSubmitTrainingVideo,
+  controlWithdrawTrainingVideo
 } from './firebase-client.js';

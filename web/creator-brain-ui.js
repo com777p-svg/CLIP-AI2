@@ -141,6 +141,8 @@ window.addEventListener('clipai:transcript-ready', event => {
   try {
     brainState.segments = event.detail?.segments || [];
     brainState.scenes = event.detail?.scenes || brainState.scenes;
+    brainState.editorialGuidance = null;
+    renderEditorialGuidance(null);
     brainState.localReview = buildBrainReview({ segments: brainState.segments, scenes: brainState.scenes, maxClips: 8 });
     brainState.localReview.moments = learnFromFeedback(brainState.localReview.moments);
     brainState.review = brainState.localReview;

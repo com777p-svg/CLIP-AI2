@@ -91,6 +91,7 @@ window.addEventListener('clipai:transcript-ready', event => {
     brainState.segments = event.detail?.segments || [];
     brainState.scenes = event.detail?.scenes || brainState.scenes;
     brainState.localReview = buildBrainReview({ segments: brainState.segments, scenes: brainState.scenes, maxClips: 8 });
+    brainState.localReview.moments = learnFromFeedback(brainState.localReview.moments);
     brainState.review = brainState.localReview;
     brainState.packageDraft = null;
     byId('downloadBrainPackage').disabled = true;
@@ -195,7 +196,7 @@ byId('brainAiAnalyzeBtn')?.addEventListener('click', async event => {
     byId('downloadBrainPackage').disabled = true;
     byId('brainPackage').replaceChildren();
     renderMoments();
-    setStatus('brainStatus', 'اكتمل التحليل باستخدام ' + visualFrames.length + ' إطارًا بصريًا: ' + brainState.review.corroboratedMoments + ' لحظات دعمها محركنا المحلي، و' + brainState.review.localOnlyMoments + ' اقتراحات محلية إضافية، عبر ' + result.provider + ' (' + result.model + '). راجع النتائج قبل اعتمادها.');
+    setStatus('brainStatus', 'اكتمل التحليل' + (visualFrames.length ? ' مع ' + visualFrames.length + ' إطار بصري' : ' دون إرسال صور') + ': ' + brainState.review.corroboratedMoments + ' لحظات دعمها محركنا المحلي، و' + brainState.review.localOnlyMoments + ' اقتراحات محلية إضافية، عبر ' + result.provider + ' (' + result.model + '). راجع النتائج قبل اعتمادها.');
   } catch (error) {
     setStatus('brainStatus', error.message || 'تعذر تحليل AI.', true);
   } finally {

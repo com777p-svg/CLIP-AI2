@@ -2,7 +2,7 @@ import { buildBrainReview, buildCreatorPackageDraft } from './brain-workflow.js'
 import { fuseBrainAnalyses } from './ai-pipeline.js';
 import { extractVisualEvidenceFrames } from './visual-evidence.js';
 import { createEditorialExample, applyEditorialLearning, summarizeEditorialExperience } from './editorial-learning.js';
-import { controlHealth, controlSignIn, controlSignInWithGoogle, controlSignUp, controlGetMe, controlSignOut, controlAnalyzeWithAI, controlSubmitCollectiveEditorialFeedback, controlGetCollectiveEditorialGuidance } from './control-client.js';
+import { controlHealth, controlSignIn, controlSignInWithGoogle, controlSignUp, controlGetMe, controlSignOut, controlAnalyzeWithAI, controlSubmitCollectiveEditorialFeedback, controlGetCollectiveEditorialGuidance, controlWithdrawCollectiveEditorialParticipation } from './control-client.js';
 
 const byId = id => document.getElementById(id);
 const brainState = { review: null, localReview: null, packageDraft: null, segments: [], scenes: [], pendingExport: null, pendingTrainingMoments: [], editorialGuidance: null };
@@ -126,6 +126,21 @@ window.addEventListener('clipai:export-complete', event => {
   setStatus('editorialLearningStatus', 'تم تصدير المونتاج. قيّم النتيجة النهائية الآن؛ سنحفظ اللحظات المختارة وإعدادات القص والألوان والصوت والأبعاد مع تقييمك.');
 });
 byId('saveEditorialLearning')?.addEventListener('click', saveEditorialExample);
+
+byId('withdrawCollectiveLearning')?.addEventListener('click', async event => {
+  if (!window.confirm('سيتم إيقاف المشاركة الجماعية وحذف المساهمات التي أرسلتها سابقًا من إحصاءات التعلم. هل تريد المتابعة؟')) return;
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    const result = await controlWithdrawCollectiveEditorialParticipation();
+    if (byId('collectiveLearningConsent')) byId('collectiveLearningConsent').checked = false;
+    setStatus('editorialLearningStatus', 'تم إيقاف المشاركة وحذف ' + result.withdrawn + ' مساهمة سابقة من التعلم الجماعي. تبقى ذاكرتك المحلية على هذا الجهاز.');
+  } catch (error) {
+    setStatus('editorialLearningStatus', error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
 byId('applyLearnedStyle')?.addEventListener('click', () => { const summary = summarizeEditorialExperience(readEditorialExamples()); if (!summary) return; window.dispatchEvent(new CustomEvent('clipai:apply-learned-style', { detail: summary })); setStatus('editorialLearningStatus', 'أرسلنا إعدادات أسلوبك الناجح إلى المحرر لتطبيقها على المشروع الحالي.'); });
 refreshEditorialStatus();
 

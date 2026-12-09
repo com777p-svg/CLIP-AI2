@@ -45,6 +45,16 @@
               <div id="brainMoments" class="brain-moments"></div>
               <div class="brain-actions"><button class="secondary-btn" id="buildBrainPackage" type="button">تجهيز حزمة المحتوى</button><button class="secondary-btn" id="downloadBrainPackage" type="button" disabled>تصدير مسودة JSON</button></div>
               <div id="brainPackage" class="brain-package"></div>
+              <section id="editorialLearningPanel" class="editorial-learning" hidden>
+                <b>ذاكرة خبرة المونتاج — علّم CLIP AI من النتيجة النهائية</b>
+                <p>بعد تصدير الفيديو، قيّم المونتاج ككل. سنربط اختيار اللحظات بإعدادات القص والأبعاد والألوان والصوت، ثم نستخدم الأمثلة لتحسين المشاريع التالية.</p>
+                <label for="editorialRating">كيف كانت نتيجة المونتاج؟</label>
+                <select id="editorialRating"><option value="">اختر التقييم</option><option value="strong">قوي وناجح</option><option value="average">متوسط</option><option value="weak">ضعيف ويحتاج تحسينًا</option></select>
+                <label for="editorialNote">لماذا نجح أو لم ينجح؟ (اختياري)</label>
+                <textarea id="editorialNote" rows="2" maxlength="500" placeholder="مثال: البداية جذابة، القص سريع، لكن النهاية تحتاج سياقًا..."></textarea>
+                <button class="secondary-btn" id="saveEditorialLearning" type="button">احفظ تجربة المونتاج ليتعلم CLIP AI</button>
+                <p id="editorialLearningStatus" class="dashboard-status" role="status">لم تُسجل أمثلة مونتاج نهائية بعد.</p>
+              </section>
               <small class="feature-disclaimer">يمكن تشغيل التحليل المحلي الاستدلالي أو تحليل AI السحابي. بدون موافقتك يرسل التحليل النص والتوقيتات فقط. عند تفعيل الموافقة، تُرسل حتى 6 صور ثابتة صغيرة مع النص؛ لا يُرفع الفيديو أو الصوت كاملًا. يلزم تسجيل الدخول وإعداد مفاتيح المزوّد في الخادم.</small>
             </section>
             <section class="dashboard-card account-card" id="accountPanel">

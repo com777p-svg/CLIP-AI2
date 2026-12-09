@@ -126,7 +126,7 @@ test("validates and includes user-rated editorial examples in the provider promp
     editorialExamples: [{
       rating: "strong",
       note: "good pacing",
-      moments: [{ excerpt: "dramatic turn", duration: 18 }],
+      moments: [{ start: 1, end: 19, excerpt: "dramatic turn" }],
       edit: { aspectRatio: "9:16", framing: "cover", fps: 30, hasMusic: true }
     }]
   });

@@ -134,6 +134,11 @@ window.addEventListener('clipai:export-complete', event => {
 });
 byId('saveEditorialLearning')?.addEventListener('click', saveEditorialExample);
 
+const TRAINING_UPLOAD_RECEIPT_KEY = 'clipai-training-upload-receipts-v1';
+function readTrainingUploadReceipts() { try { const value = JSON.parse(localStorage.getItem(TRAINING_UPLOAD_RECEIPT_KEY) || '[]'); return Array.isArray(value) ? value.filter(id => typeof id === 'string').slice(-20) : []; } catch { return []; } }
+function refreshTrainingWithdrawButton() { const button = byId('withdrawTrainingVideo'); if (button) button.hidden = readTrainingUploadReceipts().length === 0; }
+refreshTrainingWithdrawButton();
+
 byId('submitTrainingVideo')?.addEventListener('click', () => {
   if (byId('trainingVideoConsent')?.checked !== true) {
     setStatus('trainingUploadStatus', 'فعّل موافقة التدريب الاختيارية أولاً.', true);
@@ -159,12 +164,27 @@ window.addEventListener('clipai:training-source-ready', async event => {
   if (button) button.disabled = true;
   try {
     const result = await controlSubmitTrainingVideo(file);
+    const receipts = readTrainingUploadReceipts(); receipts.push(result.uploadId); localStorage.setItem(TRAINING_UPLOAD_RECEIPT_KEY, JSON.stringify(receipts.slice(-20))); refreshTrainingWithdrawButton();
     setStatus('trainingUploadStatus', result.message || 'وصل الفيديو إلى مساحة التدريب الخاصة وينتظر المراجعة البشرية. لم يبدأ تدريب النموذج بعد.');
   } catch (error) {
     setStatus('trainingUploadStatus', error.message || 'تعذر رفع فيديو التدريب.', true);
   } finally {
     if (button) button.disabled = false;
   }
+});
+
+byId('withdrawTrainingVideo')?.addEventListener('click', async event => {
+  const receipts = readTrainingUploadReceipts();
+  if (!receipts.length) { refreshTrainingWithdrawButton(); return; }
+  if (!window.confirm('سيتم حذف آخر فيديو تدريب رفعته من مساحة CLIP AI الخاصة. هل تريد المتابعة؟')) return;
+  const button = event.currentTarget; button.disabled = true;
+  try {
+    await controlWithdrawTrainingVideo(receipts[receipts.length - 1]);
+    receipts.pop(); localStorage.setItem(TRAINING_UPLOAD_RECEIPT_KEY, JSON.stringify(receipts));
+    refreshTrainingWithdrawButton();
+    setStatus('trainingUploadStatus', 'تم حذف الفيديو الذي اخترته من مساحة التدريب الخاصة.');
+  } catch (error) { setStatus('trainingUploadStatus', error.message, true); }
+  finally { button.disabled = false; }
 });
 
 byId('withdrawCollectiveLearning')?.addEventListener('click', async event => {

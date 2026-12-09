@@ -167,6 +167,26 @@
         <small>يمكنك تغيير هذا الاختيار لاحقًا من إعدادات مشاركة الجهاز. اقرأ <a href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a> و<a href="./terms.html" target="_blank" rel="noopener">شروط الاستخدام</a>. هذا الإشعار لا يستبدل المراجعة القانونية.</small>
       </div>
     </section>
+    <section class="consent-gate" id="serviceConsentGate" role="dialog" aria-modal="true" aria-labelledby="serviceConsentTitle" aria-describedby="serviceConsentIntro" hidden>
+      <div class="consent-card">
+        <div class="consent-brand">CLIP <b>AI</b> · موافقة استخدام المحتوى</div>
+        <h2 id="serviceConsentTitle">الموافقة على معالجة الفيديو شرط لاستخدام صناعة الفيديو</h2>
+        <p id="serviceConsentIntro">قبل استيراد أي فيديو أو تحليله أو قصّه أو تصديره، يجب أن توافق على أن CLIP AI يعالج الفيديو الذي تختاره لتنفيذ الخدمة التي طلبتها.</p>
+        <ul>
+          <li>في النسخة الحالية، تتم معاينة الفيديو وفحصه محليًا داخل متصفحك، ولا يُرفع ملف الفيديو الأصلي تلقائيًا إلى خادم CLIP AI.</li>
+          <li>عند استخدام تحليل AI السحابي، يُرسل النص والتوقيتات إلى مزوّد AI. ولا تُرسل صور ثابتة من الفيديو إلا إذا فعّلت موافقة الصور الاختيارية بشكل منفصل.</li>
+          <li>تؤكد أنك تملك الفيديو أو لديك الإذن اللازم لمعالجته، وأنك لا تنتهك حقوق الآخرين أو خصوصيتهم.</li>
+          <li>هذه الموافقة تسمح بمعالجة الفيديو لتقديم الخدمة، ولا تعني وحدها الموافقة على إدخال الفيديو الأصلي في تدريب النماذج أو مشاركته مع مستخدمين آخرين.</li>
+        </ul>
+        <p class="consent-note">إذا تغيرت طريقة معالجة الفيديو مستقبلًا، مثل رفع الملف الأصلي إلى خوادمنا أو استخدامه في تدريب النماذج، يجب توضيح ذلك في الشروط وسياسة الخصوصية وطلب الموافقة المناسبة قبل تفعيل التغيير.</p>
+        <label class="visual-consent"><input id="serviceTermsAccept" type="checkbox"> قرأت وفهمت شروط الاستخدام وسياسة الخصوصية، وأوافق على معالجة الفيديو الذي أختاره بواسطة CLIP AI لتقديم خدمة التحليل والقص والمونتاج.</label>
+        <div class="consent-actions">
+          <button id="serviceTermsConfirm" type="button" class="primary-btn" disabled>أوافق وأتابع إلى استيراد الفيديو</button>
+          <button id="serviceTermsDecline" type="button" class="secondary-btn">لا أوافق — لن أستخدم صناعة الفيديو</button>
+        </div>
+        <small><a href="./terms.html" target="_blank" rel="noopener">شروط الاستخدام</a> · <a href="./privacy.html" target="_blank" rel="noopener">سياسة الخصوصية</a>. يمكنك مراجعة التفاصيل قبل الموافقة.</small>
+      </div>
+    </section>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <dialog id="infoDialog"><div class="dialog-content"><button class="dialog-close" id="closeDialog">×</button><h2 id="dialogTitle">معلومة</h2><p id="dialogText"></p></div></dialog>
   </div>

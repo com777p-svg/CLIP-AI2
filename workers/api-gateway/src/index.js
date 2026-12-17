@@ -53,7 +53,7 @@ export async function verifyFirebaseIdToken(token, projectId, options = {}) {
   const certs = await getFirebaseCertificates(fetchImpl, options.now ?? Date.now());
   const pem = certs[header.kid];
   if (!pem) throw new Error("INVALID_TOKEN");
-  const key = await cryptoImpl.subtle.importKey("spki", pemToDer(pem), {
+  const key = await cryptoImpl.subtle.importKey("spki", extractSubjectPublicKeyInfo(pemToDer(pem)), {
     name: "RSASSA-PKCS1-v1_5", hash: "SHA-256"
   }, false, ["verify"]);
   const signed = new TextEncoder().encode(parts[0] + "." + parts[1]);

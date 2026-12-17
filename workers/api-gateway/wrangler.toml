@@ -4,5 +4,9 @@ compatibility_date = "2026-12-17"
 workers_dev = true
 
 [vars]
-# Set FIREBASE_PROJECT_ID as a Worker variable in the Cloudflare dashboard.
-# Never place provider API keys in this file.
+ENABLE_ANALYZE = "false"
+FIREBASE_PROJECT_ID = "SET_IN_CLOUDFLARE_DASHBOARD"
+ALLOWED_ORIGINS = "SET_EXACT_APP_ORIGIN_IN_DASHBOARD"
+
+# Create a KV namespace, then add its ID in the dashboard binding named USAGE_KV.
+# Never put provider API keys in this file; use Cloudflare Worker Secrets.

@@ -1,0 +1,8 @@
+name = "clip-ai-api-gateway"
+main = "src/index.js"
+compatibility_date = "2026-12-17"
+workers_dev = true
+
+[vars]
+# Set FIREBASE_PROJECT_ID as a Worker variable in the Cloudflare dashboard.
+# Never place provider API keys in this file.

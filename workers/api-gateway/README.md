@@ -1,6 +1,6 @@
 # CLIP AI API Gateway (private preview)
 
-An isolated Cloudflare Worker prototype. It does not replace Firebase Functions yet.
+An isolated Cloudflare Worker prototype. It does not replace Firebase Functions yet and analysis is disabled by default.
 
 ## Included
 
@@ -10,13 +10,21 @@ An isolated Cloudflare Worker prototype. It does not replace Firebase Functions 
 - Gemini-only provider integration for the first migration step.
 - Provider key read from Cloudflare Worker Secret `GEMINI_API_KEY`; never sent to the browser.
 - Input validation, a 700 KB body cap, and response normalization compatible with CLIP AI's current analysis shape.
+- Exact-origin CORS allowlist.
 - Optional KV binding `USAGE_KV` for a basic per-user daily request counter.
+
+## Required configuration before a private analysis test
+
+- `FIREBASE_PROJECT_ID`: Firebase project ID.
+- `ALLOWED_ORIGINS`: comma-separated exact website origins; do not use wildcard origins.
+- `ENABLE_ANALYZE=true`: explicit feature flag; leave false until secrets and KV are configured.
+- `GEMINI_API_KEY`: Cloudflare Worker Secret, not a plain variable.
+- `USAGE_KV`: bind a KV namespace before enabling analysis.
 
 ## Important limitations
 
 - Firebase Admin's revocation/disabled-user check is not replicated. A revoked token may remain accepted until expiry (normally up to about one hour). Keep the existing Firebase Functions endpoint available until this gap is addressed.
-- The daily quota is **not enforced** unless a KV namespace is bound as `USAGE_KV`. Bind it before any public test. KV read-modify-write is not an atomic distributed counter; this is only a basic abuse guard, not billing-grade enforcement.
-- Configure `FIREBASE_PROJECT_ID` and `ALLOWED_ORIGINS` as Worker variables; configure `GEMINI_API_KEY` as a Cloudflare Secret. Never commit keys.
+- The KV daily counter is not an atomic distributed transaction; it is a basic abuse guard, not billing-grade enforcement. Keep the gateway in private preview and set Cloudflare account-level rate limits before public release.
 - Worker only routes API requests. It does not process or train on video files.
 - Gemini billing is separate from Cloudflare's free request quota.
 - Prompt parity with `functions/ai-core.js` is not yet proven. Compare both on a fixed test set before switching the frontend.
@@ -24,15 +32,17 @@ An isolated Cloudflare Worker prototype. It does not replace Firebase Functions 
 
 ## Local tests
 
-Run `npm test` from this directory with Node.js 22 or later.
+Run `npm test` from this directory with Node.js 22 or later. GitHub Actions runs this suite on changes to this folder.
 
 ## Private preview setup
 
 1. Install Wrangler locally.
 2. Create a KV namespace and bind it as `USAGE_KV`.
 3. Set `FIREBASE_PROJECT_ID` and `ALLOWED_ORIGINS` in the Cloudflare dashboard.
-4. Add `GEMINI_API_KEY` with Wrangler's secret command.
-5. Run tests and deploy a private preview.
-6. Do not set `VITE_CLIPAI_AI_API_URL` until response compatibility, quota enforcement, and Android/Desktop tests pass.
+4. Add `GEMINI_API_KEY` with Wrangler's secret command; never add it to Git.
+5. Keep `ENABLE_ANALYZE=false` until the required configuration is complete.
+6. Run tests and deploy a private preview; verify `/health`.
+7. Enable analysis only after authentication, KV, origin, and response compatibility tests pass.
+8. Do not set `VITE_CLIPAI_AI_API_URL` until Android/Desktop tests pass.
 
 This code has not been deployed or connected to the production frontend.

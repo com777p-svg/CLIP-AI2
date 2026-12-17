@@ -164,7 +164,7 @@ async function callGemini(input, env, fetchImpl) {
   if (!env.GEMINI_API_KEY) throw new Error("لم يتم إعداد مفتاح Gemini في Cloudflare Secrets.");
   const model = env.GEMINI_MODEL || "gemini-2.5-flash";
   const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" +
-    encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(env.GEMINI_API_KEY);
+    encodeURIComponent(model) + ":generateContent";
   const parts = [{ text: buildPrompt(input) }, ...input.frames.map(frame => ({
     inline_data: { mime_type: frame.mimeType, data: frame.data }
   }))];
@@ -172,7 +172,7 @@ async function callGemini(input, env, fetchImpl) {
   const timeout = setTimeout(() => controller.abort(), 55_000);
   try {
     const response = await fetchImpl(endpoint, {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
       body: JSON.stringify({
         generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
         contents: [{ role: "user", parts }]

@@ -23,6 +23,37 @@ function pemToDer(pem) {
   const binary = atob(base64);
   return Uint8Array.from(binary, char => char.charCodeAt(0));
 }
+function readDerElement(bytes, offset) {
+  if (offset + 2 > bytes.length) throw new Error("INVALID_CERTIFICATE");
+  const tag = bytes[offset];
+  let length = bytes[offset + 1];
+  let headerLength = 2;
+  if (length & 0x80) {
+    const count = length & 0x7f;
+    if (!count || count > 4 || offset + 2 + count > bytes.length) throw new Error("INVALID_CERTIFICATE");
+    length = 0;
+    for (let i = 0; i < count; i++) length = (length * 256) + bytes[offset + 2 + i];
+    headerLength += count;
+  }
+  const contentStart = offset + headerLength;
+  const end = contentStart + length;
+  if (end > bytes.length) throw new Error("INVALID_CERTIFICATE");
+  return { tag, start: offset, contentStart, end };
+}
+function extractSubjectPublicKeyInfo(certificateDer) {
+  const certificate = readDerElement(certificateDer, 0);
+  if (certificate.tag !== 0x30) throw new Error("INVALID_CERTIFICATE");
+  const tbs = readDerElement(certificateDer, certificate.contentStart);
+  if (tbs.tag !== 0x30) throw new Error("INVALID_CERTIFICATE");
+  let cursor = tbs.contentStart;
+  let element = readDerElement(certificateDer, cursor);
+  if (element.tag === 0xa0) cursor = element.end;
+  // TBSCertificate: serial, signature, issuer, validity, subject, then SPKI.
+  for (let i = 0; i < 5; i++) cursor = readDerElement(certificateDer, cursor).end;
+  const spki = readDerElement(certificateDer, cursor);
+  if (spki.tag !== 0x30) throw new Error("INVALID_CERTIFICATE");
+  return certificateDer.slice(spki.start, spki.end);
+}
 async function getFirebaseCertificates(fetchImpl, now = Date.now()) {
   if (certificateCache.keys && certificateCache.expiresAt > now) return certificateCache.keys;
   const response = await fetchImpl(FIREBASE_CERT_URL);

@@ -19,7 +19,7 @@ function decodeJwtPart(value) {
 }
 function pemToDer(pem) {
   const base64 = pem.replace(/-----BEGIN CERTIFICATE-----/g, "")
-    .replace(/-----END CERTIFICATE-----/g, "").replace(/\\s/g, "");
+    .replace(/-----END CERTIFICATE-----/g, "").replace(/\s/g, "");
   const binary = atob(base64);
   return Uint8Array.from(binary, char => char.charCodeAt(0));
 }
@@ -29,7 +29,7 @@ async function getFirebaseCertificates(fetchImpl, now = Date.now()) {
   if (!response.ok) throw new Error("CERTIFICATE_FETCH_FAILED");
   const certs = await response.json();
   const cacheControl = response.headers.get("Cache-Control") || "";
-  const maxAge = Number(cacheControl.match(/max-age=(\\d+)/i)?.[1] || 300);
+  const maxAge = Number(cacheControl.match(/max-age=(\d+)/i)?.[1] || 300);
   certificateCache = { keys: certs, expiresAt: now + Math.max(60, maxAge) * 1000 };
   return certs;
 }
@@ -98,7 +98,7 @@ function buildPrompt({ segments, scenes, frames }) {
     "TRANSCRIPT: " + JSON.stringify(segments),
     "SCENE MARKERS: " + JSON.stringify(scenes),
     "FRAME TIMESTAMPS: " + JSON.stringify(frames.map(frame => ({ time: frame.time })))
-  ].join("\\n\\n");
+  ].join("\n\n");
 }
 function normalizeAnalysis(data, segments) {
   if (!data || !Array.isArray(data.moments)) throw new Error("استجابة AI لا تحتوي على moments.");
@@ -149,7 +149,7 @@ async function callGemini(input, env, fetchImpl) {
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error("Gemini تعذر إكمال الطلب (" + response.status + ").");
-    const raw = payload.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("\\n") || "";
+    const raw = payload.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("\n") || "";
     let parsed;
     try { parsed = JSON.parse(raw); }
     catch {
@@ -168,9 +168,10 @@ async function consumeQuota(uid, env) {
   await env.USAGE_KV.put(key, String(count + 1), { expirationTtl: 172800 });
   return { enforced: true, dailyLimit: DAILY_LIMIT };
 }
-export async function handleRequest(request, env = {}, deps = {}) {
+async function handleRequestCore(request, env = {}, deps = {}) {
   const fetchImpl = deps.fetchImpl || fetch;
   const url = new URL(request.url);
+  if (request.method === "OPTIONS") return new Response(null, { status: 204 });
   if (request.method === "GET" && url.pathname === "/health") {
     return json({ ok: true, service: "clip-ai-api-gateway", phase: "private-preview" });
   }
@@ -178,7 +179,9 @@ export async function handleRequest(request, env = {}, deps = {}) {
   if (request.method !== "POST") return json({ ok: false, error: "Method not allowed." }, 405);
   const origin = request.headers.get("Origin") || "";
   const allowedOrigins = String(env.ALLOWED_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean);
-  if (origin && allowedOrigins.length && !allowedOrigins.includes(origin)) return json({ ok: false, error: "Origin not allowed." }, 403);
+  if (origin && (!allowedOrigins.length || !allowedOrigins.includes(origin))) return json({ ok: false, error: "Origin not allowed." }, 403);
+  if (env.ENABLE_ANALYZE !== "true") return json({ ok: false, error: "بوابة التحليل غير مفعلة بعد." }, 503);
+  if (!env.USAGE_KV) return json({ ok: false, error: "لم يتم إعداد حصة الاستخدام الآمنة بعد." }, 503);
   const authorization = request.headers.get("Authorization") || "";
   const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
   if (!token) return json({ ok: false, error: "سجّل الدخول أولاً لاستخدام AI السحابي." }, 401);
@@ -206,5 +209,19 @@ export async function handleRequest(request, env = {}, deps = {}) {
   } catch (error) {
     return json({ ok: false, error: String(error.message || "تعذر تحليل AI.") }, 502);
   }
+}
+export async function handleRequest(request, env = {}, deps = {}) {
+  const response = await handleRequestCore(request, env, deps);
+  const origin = request.headers.get("Origin") || "";
+  const allowedOrigins = String(env.ALLOWED_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean);
+  const headers = new Headers(response.headers);
+  if (origin && allowedOrigins.includes(origin)) {
+    headers.set("Access-Control-Allow-Origin", origin);
+    headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    headers.set("Access-Control-Max-Age", "86400");
+    headers.append("Vary", "Origin");
+  }
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 export default { fetch(request, env) { return handleRequest(request, env); } };

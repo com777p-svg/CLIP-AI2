@@ -183,7 +183,7 @@ export function buildPrompt({ segments, scenes, frames = [], localMoments = [], 
     "USER-RATED EDITORIAL EXAMPLES: " + JSON.stringify(editorialExamples),
     "ANONYMIZED COLLECTIVE EDITORIAL PATTERNS: " + JSON.stringify(collectiveGuidance),
     "FRAME TIMESTAMPS: " + JSON.stringify(frames.map(frame => ({ time: frame.time })))
-  ].join("\\n\\n");
+  ].join("\n\n");
 }
 function normalizeAnalysis(data, segments) {
   if (!data || !Array.isArray(data.moments)) throw new Error("استجابة AI لا تحتوي على moments.");
@@ -225,7 +225,7 @@ async function requestProviderJson(url, options, provider, fetchImpl) {
   } finally { clearTimeout(timeout); }
 }
 function extractProviderJson(raw) {
-  const value = String(raw || "").trim().replace(/^\\uFEFF/, "");
+  const value = String(raw || "").trim().replace(/^\uFEFF/, "");
   try { return JSON.parse(value); } catch {}
   const start = value.indexOf("{"), end = value.lastIndexOf("}");
   if (start < 0 || end <= start) throw new Error("استجابة مزود AI غير صالحة.");
@@ -261,7 +261,7 @@ async function callProvider(provider, input, env, fetchImpl) {
         ] }]
       })
     }, provider, fetchImpl);
-    raw = payload.content?.filter(part => part.type === "text").map(part => part.text).join("\\n");
+    raw = payload.content?.filter(part => part.type === "text").map(part => part.text).join("\n");
   } else {
     model = env.GEMINI_MODEL || "gemini-2.5-flash";
     payload = await requestProviderJson("https://generativelanguage.googleapis.com/v1beta/models/" +
@@ -276,12 +276,12 @@ async function callProvider(provider, input, env, fetchImpl) {
         ] }]
       })
     }, provider, fetchImpl);
-    raw = payload.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("\\n");
+    raw = payload.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("\n");
   }
   if (!raw) throw new Error(provider + " returned an empty response.");
   return { model, data: extractProviderJson(raw) };
 }
-async function analyzeWithProviders(input, env, fetchImpl) {
+export async function analyzeWithProviders(input, env, fetchImpl) {
   const available = {
     gemini: Boolean(env.GEMINI_API_KEY),
     openai: Boolean(env.OPENAI_API_KEY),

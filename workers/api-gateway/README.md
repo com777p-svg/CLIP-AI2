@@ -7,7 +7,8 @@ An isolated Cloudflare Worker prototype. It does not replace Firebase Functions 
 - `GET /health` smoke-test route.
 - Authenticated `POST /api/analyze`.
 - Firebase ID-token RS256 signature verification using Google's published Secure Token certificates.
-- Gemini-only provider integration for the first migration step.
+- Gemini, OpenAI and Anthropic provider chain with configurable fallback order.
+- Preserves CLIP AI local candidate moments, opt-in user-rated editorial examples, and anonymized collective guidance in the same analysis request.
 - Provider key read from Cloudflare Worker Secret `GEMINI_API_KEY`; never sent to the browser.
 - Input validation, a 700 KB body cap, and response normalization compatible with CLIP AI's current analysis shape.
 - Exact-origin CORS allowlist.
@@ -18,7 +19,9 @@ An isolated Cloudflare Worker prototype. It does not replace Firebase Functions 
 - `FIREBASE_PROJECT_ID`: Firebase project ID.
 - `ALLOWED_ORIGINS`: comma-separated exact website origins; do not use wildcard origins.
 - `ENABLE_ANALYZE=true`: explicit feature flag; leave false until secrets and KV are configured.
-- `GEMINI_API_KEY`: Cloudflare Worker Secret, not a plain variable.
+- At least one provider key as a Cloudflare Worker Secret: `GEMINI_API_KEY`, `OPENAI_API_KEY`, or `ANTHROPIC_API_KEY`.
+- Optional `CLIPAI_AI_PROVIDER_ORDER`, e.g. `gemini,openai,anthropic`; only configured keys are used.
+- Optional model variables: `GEMINI_MODEL`, `OPENAI_MODEL`, `ANTHROPIC_MODEL`.
 - `USAGE_KV`: bind a KV namespace before enabling analysis.
 
 ## Important limitations
@@ -27,7 +30,8 @@ An isolated Cloudflare Worker prototype. It does not replace Firebase Functions 
 - The KV daily counter is not an atomic distributed transaction; it is a basic abuse guard, not billing-grade enforcement. Keep the gateway in private preview and set Cloudflare account-level rate limits before public release.
 - Worker only routes API requests. It does not process or train on video files.
 - Gemini billing is separate from Cloudflare's free request quota.
-- Prompt parity with `functions/ai-core.js` is not yet proven. Compare both on a fixed test set before switching the frontend.
+- Prompt inputs now retain local candidates, opt-in editorial examples and anonymized collective patterns. Exact output quality parity with `functions/ai-core.js` still needs a fixed-video comparison before switching the frontend.
+- Provider fallback may incur charges at more than one provider if earlier providers fail; configure only the providers you intend to use.
 - The certificate verifier checks signature, issuer, audience, expiry, issued-at and auth-time claims.
 
 ## Local tests

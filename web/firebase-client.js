@@ -100,7 +100,7 @@ export async function controlAnalyzeWithAI(segments, scenes = [], frames = [], l
   const user = auth.currentUser;
   if (!user) throw new Error('سجّل الدخول أولاً لاستخدام تحليل AI السحابي.');
   const configuredEndpoint = String(env.VITE_CLIPAI_AI_API_URL || '').trim();
-  const endpoint = configuredEndpoint || ('https://us-central1-' + firebaseConfig.projectId + '.cloudfunctions.net/analyzeVideoWithAI');
+  const endpoint = configuredEndpoint || '/.netlify/functions/ai-provider-api';
   const token = await user.getIdToken();
   const response = await fetch(endpoint, {
     method: 'POST',

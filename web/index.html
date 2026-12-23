@@ -21,6 +21,7 @@
         <button class="nav-item" data-tab="auto"><span>✧</span> المونتاج التلقائي <small>AI</small></button>
         <button class="nav-item" data-tab="lab"><span>⌘</span> مختبر AI</button>
         <button class="nav-item" data-tab="projects"><span>▤</span> مشاريعي</button>
+        <button class="nav-item" data-tab="settings"><span>⚙</span> الإعدادات</button>
         <div class="side-divider"></div>
         <div class="side-label">أدوات التحرير</div>
         <button class="tool-item" id="addMediaBtn"><span class="tool-icon purple">＋</span><span><b>إضافة فيديو</b><small>مقاطع من جهازك</small></span></button>
@@ -31,6 +32,31 @@
       </aside>
       <section class="workspace">
         <div class="workspace-heading"><div><div class="eyebrow">CLIP AI STUDIO</div><h1 id="pageTitle">محرر الفيديو</h1><p id="pageSubtitle">تحكم كامل بمقاطعك، مع بقاء ملفاتك على جهازك.</p></div><button class="new-project" id="addMediaTop">＋ استيراد فيديوهات</button></div>
+        <section class="first-run-assistant" id="firstRunAssistant" aria-labelledby="firstRunTitle" hidden>
+          <div class="first-run-mark">✦ AI</div>
+          <div class="eyebrow">WELCOME TO CLIP AI</div>
+          <h2 id="firstRunTitle">مساعد صناعة المحتوى</h2>
+          <p>قبل أن تبدأ، اختر ما تسمح لـ CLIP AI بمشاركته مع مزوّد الذكاء الاصطناعي. يمكنك تغيير هذه الاختيارات لاحقًا من الإعدادات.</p>
+          <label class="visual-consent"><input id="firstRunVisualConsent" type="checkbox"> أسمح اختياريًا بإرسال حتى 6 صور صغيرة من الفيديو لفهم المشاهد.</label>
+          <label class="visual-consent"><input id="firstRunLearningConsent" type="checkbox"> أسمح اختياريًا بإرسال أمثلة المونتاج وتقييماتي لتحسين الاقتراحات.</label>
+          <p class="first-run-note">إذا لم تفعّل أي خيار، يبقى بإمكانك استخدام المعالجة المحلية. لن يُرسل الفيديو أو الصوت كاملًا إلى Gemini.</p>
+          <button class="primary-btn" id="firstRunContinue" type="button">متابعة إلى مساحة العمل</button>
+        </section>
+
+        <section class="url-import-panel" aria-labelledby="urlImportTitle">
+          <div class="url-import-copy"><b id="urlImportTitle">التحقق من رابط فيديو</b><span>افحص الرابط أولاً قبل فتحه أو استخدامه</span></div>
+          <div class="url-import-controls"><input id="videoUrlInput" type="url" inputmode="url" maxlength="2048" placeholder="الصق رابط YouTube أو Twitch أو منصة أخرى" aria-label="رابط الفيديو"><button class="primary-btn" id="inspectUrlBtn" type="button">التحقق من الرابط</button></div>
+          <p id="urlImportStatus" class="url-import-status" role="status" aria-live="polite">هذه الخطوة تتحقق من صيغة الرابط والمنصة فقط؛ لا يتم تنزيل الفيديو حتى تتوفر وسيلة استيراد رسمية ومصرح بها.</p>
+        </section>
+        <section class="local-import-panel" id="localDropZone" aria-labelledby="localImportTitle">
+          <div class="local-import-icon" aria-hidden="true">⇧</div>
+          <div class="local-import-copy">
+            <b id="localImportTitle">أو استورد الفيديو مباشرة من جهازك</b>
+            <span>اختر فيديو واحدًا أو عدة فيديوهات، أو اسحبها إلى هذه المنطقة. تتم إضافتها إلى مساحة العمل داخل المتصفح دون رفعها إلى خادم في هذه النسخة.</span>
+            <p id="localImportStatus" role="status" aria-live="polite">لم تتم إضافة ملفات بعد.</p>
+          </div>
+          <button class="primary-btn" id="chooseLocalFilesBtn" type="button">اختيار ملفات الفيديو</button>
+        </section>
         <section class="creator-dashboard" aria-label="CLIP AI Creator Workspace">
           <div class="dashboard-intro">
             <div><span class="eyebrow">YOUR CREATOR WORKSPACE</span><h2>من الفيديو إلى حزمة محتوى جاهزة للمراجعة</h2><p>ادمج إشارات الكلام وتغيّرات المشاهد لترتيب اللحظات، ثم راجع المقاطع وجهّز النصوص.</p></div>
@@ -86,6 +112,13 @@
               <button class="secondary-btn" id="checkUploadPostStatus" type="button" disabled>تحقق من حالة آخر طلب نشر</button>
               <p class="dashboard-status" id="uploadPostStatus" role="status">صدّر فيديو MP4 أولاً لتفعيل النشر. يجب إضافة مفتاح Upload-Post إلى Firebase Functions قبل أول نشر.</p>
             </section>
+
+          </div>
+        </section>
+
+        <section class="settings-panel" id="settingsPanel" hidden aria-labelledby="settingsTitle">
+          <div class="dashboard-intro"><div><span class="eyebrow">CLIP AI CONTROL CENTER</span><h2 id="settingsTitle">الإعدادات والحساب</h2><p>إدارة تسجيل الدخول والمحفظة وتفضيلات الخصوصية من مكان واحد.</p></div><span class="dashboard-mark">⚙</span></div>
+          <div class="settings-grid">
             <section class="dashboard-card account-card" id="accountPanel">
               <div class="dashboard-card-heading"><div><span class="eyebrow">CONTROL SERVER</span><h3>الحساب والمحفظة</h3></div><span class="account-lock">●</span></div>
               <p>تسجيل الحساب والمحفظة عبر خادم آمن. لا تُحفظ كلمة المرور أو رموز الدخول في ملفات المشروع.</p>
@@ -101,21 +134,14 @@
               <p class="dashboard-status" id="accountServerStatus" role="status">جارٍ فحص إعداد الخادم...</p>
               <small class="feature-disclaimer">يستخدم الحساب Firebase Authentication وCloud Firestore بعد إضافة إعدادات المشروع. رصيد النقاط لا يُكتب من المتصفح، وينتظر خادمًا آمنًا. لا يوجد دفع أو اشتراك مالي مفعّل هنا.</small>
             </section>
+            <section class="dashboard-card">
+              <div class="dashboard-card-heading"><div><span class="eyebrow">AI PRIVACY</span><h3>موافقات مساعد صناعة المحتوى</h3></div></div>
+              <p>يمكنك تعديل موافقات إرسال الصور والأمثلة في أي وقت.</p>
+              <label class="visual-consent"><input id="settingsVisualConsent" type="checkbox"> السماح بإرسال حتى 6 صور صغيرة لفهم المشاهد.</label>
+              <label class="visual-consent"><input id="settingsLearningConsent" type="checkbox"> السماح بإرسال أمثلة المونتاج وتقييماتي.</label>
+              <p class="feature-disclaimer">هذه الخيارات اختيارية. التحليل المحلي لا يحتاج إلى إرسال الصور أو أمثلة المونتاج.</p>
+            </section>
           </div>
-        </section>
-        <section class="url-import-panel" aria-labelledby="urlImportTitle">
-          <div class="url-import-copy"><b id="urlImportTitle">التحقق من رابط فيديو</b><span>افحص الرابط أولاً قبل فتحه أو استخدامه</span></div>
-          <div class="url-import-controls"><input id="videoUrlInput" type="url" inputmode="url" maxlength="2048" placeholder="الصق رابط YouTube أو Twitch أو منصة أخرى" aria-label="رابط الفيديو"><button class="primary-btn" id="inspectUrlBtn" type="button">التحقق من الرابط</button></div>
-          <p id="urlImportStatus" class="url-import-status" role="status" aria-live="polite">هذه الخطوة تتحقق من صيغة الرابط والمنصة فقط؛ لا يتم تنزيل الفيديو حتى تتوفر وسيلة استيراد رسمية ومصرح بها.</p>
-        </section>
-        <section class="local-import-panel" id="localDropZone" aria-labelledby="localImportTitle">
-          <div class="local-import-icon" aria-hidden="true">⇧</div>
-          <div class="local-import-copy">
-            <b id="localImportTitle">أو استورد الفيديو مباشرة من جهازك</b>
-            <span>اختر فيديو واحدًا أو عدة فيديوهات، أو اسحبها إلى هذه المنطقة. تتم إضافتها إلى مساحة العمل داخل المتصفح دون رفعها إلى خادم في هذه النسخة.</span>
-            <p id="localImportStatus" role="status" aria-live="polite">لم تتم إضافة ملفات بعد.</p>
-          </div>
-          <button class="primary-btn" id="chooseLocalFilesBtn" type="button">اختيار ملفات الفيديو</button>
         </section>
         <section class="local-compute-panel" aria-labelledby="localComputeTitle">
           <div class="local-compute-heading">

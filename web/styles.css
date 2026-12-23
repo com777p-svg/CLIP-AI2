@@ -147,3 +147,140 @@
  .url-import-panel,.local-import-panel{border-radius:12px;padding:13px}
  .preview-stage{height:230px;min-height:190px}
 }
+
+
+/* CLIP AI Studio refresh — workflow-first, mobile-first hierarchy */
+:root{
+ --bg:#090a10;--panel:#11131d;--panel2:#171a27;--line:#282d3d;
+ --text:#f5f5fb;--muted:#989caf;--accent:#a88bff;--accent2:#7957df;
+ --surface-glow:rgba(135,102,231,.12)
+}
+body{background:radial-gradient(ellipse at 50% -18%,#292044 0,transparent 42%),var(--bg);font-size:14px}
+.topbar{height:68px;padding-inline:clamp(12px,3vw,34px);background:rgba(10,11,17,.94);backdrop-filter:blur(18px);border-bottom-color:#29283a}
+.brand{gap:11px;font-size:20px;letter-spacing:.2px}
+.brand-mark{width:38px;height:38px;border-radius:12px;box-shadow:0 5px 18px #7957df44}
+.app-shell{grid-template-columns:228px minmax(0,1fr);max-width:1680px;margin:auto}
+.sidebar{position:sticky;top:68px;height:calc(100vh - 68px);overflow:auto;padding:24px 15px;background:#0d0e16;border-left-color:#242737}
+.nav-item,.tool-item{transition:background .18s,border-color .18s,color .18s}
+.nav-item{min-height:42px;border:1px solid transparent}
+.nav-item:hover,.tool-item:hover{background:#1b1b2a;color:#fff}
+.nav-item.active{background:linear-gradient(100deg,#302448,#211d30);border-color:#51406f;color:#eee7ff}
+.workspace{width:min(1420px,100%);padding:clamp(18px,3vw,38px);gap:0}
+.workspace-heading{padding:2px 0 21px;margin-bottom:16px;border-bottom:1px solid #292b3b}
+.workspace-heading .eyebrow{font-weight:800;letter-spacing:2.2px}
+.workspace-heading h1{font-size:clamp(25px,3vw,34px);letter-spacing:-.5px;margin:7px 0}
+.workspace-heading p{font-size:12px;line-height:1.8}
+.new-project{min-height:42px;padding-inline:18px;background:linear-gradient(135deg,#8965e8,#6546c3);border:1px solid #a88bff55;color:#fff;box-shadow:0 8px 22px #7652d633}
+.url-import-panel,.local-import-panel{position:relative;border-radius:16px;padding:18px 19px;background:linear-gradient(145deg,#171725,#11131c);border:1px solid #303247;box-shadow:0 10px 30px #0002}
+.url-import-panel:before,.local-import-panel:before{display:block;font-size:9px;font-weight:800;letter-spacing:1.7px;color:#bca7ff;margin-bottom:8px}
+.url-import-panel:before{content:"01  ·  IMPORT FROM LINK"}
+.local-import-panel:before{content:"02  ·  UPLOAD FROM DEVICE"}
+.url-import-copy{align-items:flex-start;flex-direction:column;gap:5px;margin-bottom:13px}
+.url-import-copy b,.local-import-copy b{font-size:14px;font-weight:750;color:#f4f1ff}
+.url-import-copy span,.local-import-copy span{font-size:11px;line-height:1.8;color:#a8aabd}
+.url-import-controls{gap:10px}
+.url-import-controls input{min-height:45px;background:#0c0e16;border-color:#35374b;border-radius:10px;padding:12px 14px}
+.url-import-controls button,.local-import-panel button{min-height:44px;border-radius:10px;padding-inline:19px}
+.local-import-panel{align-items:center;border-style:dashed;border-color:#5a4b7b;background:linear-gradient(110deg,#201a31,#12141e)}
+.local-import-icon{width:46px;height:46px;border-radius:13px;background:#302348;color:#d4c3ff}
+.local-import-copy{gap:6px}
+.local-import-copy p{font-size:10px}
+.editor-grid{order:4;grid-template-columns:minmax(0,1fr) minmax(245px,285px);gap:16px;margin-top:7px}
+.preview-panel,.timeline-panel,.inspector,.export-panel{border-radius:16px;border-color:#2c3042;background:linear-gradient(145deg,#151724,#10121b);box-shadow:0 12px 34px #0002}
+.panel-top,.preview-controls{height:47px;padding-inline:17px;font-size:12px}
+.preview-stage{height:clamp(300px,48vw,590px);min-height:280px;background:radial-gradient(ellipse at center,#211c32,#08090e 74%)}
+.preview-stage video{background:#05060a}
+.empty-state h2{font-size:20px}.empty-state p{font-size:12px}
+.upload-symbol{width:56px;height:56px;border-radius:17px;font-size:29px}
+.inspector{padding:18px;gap:15px;max-height:calc(100vh - 105px);top:84px}
+.inspector h3{font-size:15px;padding-bottom:11px;border-bottom:1px solid #2d3040}
+.setting-group{gap:8px}
+.setting-group label{font-size:11px;color:#b4b7c8}
+.setting-group select,.inspector select{min-height:40px;padding:9px 11px;border-radius:9px;font-size:11px;background:#0d1019;border-color:#34384b}
+.effect-setting input{height:18px}
+.secondary-btn,.small-btn{border-radius:9px}
+.timeline-panel{padding:18px;margin-top:1px}
+.timeline-heading h3{font-size:15px}
+.clip-row{padding:10px;border-radius:10px;background:#0d1019;border-color:#2e3244}
+.clip-row.selected{background:#211b31;border-color:#8b6be0}
+.export-panel{padding:17px 19px;min-height:76px}
+.creator-dashboard{border-radius:18px;padding:21px;background:linear-gradient(145deg,#171526,#10121b);border-color:#343047}
+.dashboard-intro h2{font-size:21px}
+.dashboard-card{border-radius:14px;background:#121520;border-color:#303347}
+.dashboard-card h3{font-size:15px}
+.dashboard-card>p{font-size:11px;line-height:1.9}
+.settings-panel{border-radius:18px;background:#12141e;border-color:#34364a}
+.settings-panel .dashboard-intro h2{font-size:20px}
+button{transition:filter .16s,transform .16s,border-color .16s}
+button:not(:disabled):active{transform:translateY(1px)}
+button:not(:disabled):hover{filter:brightness(1.09)}
+.sidebar-footer{line-height:1.8}
+.creator-dashboard{order:7}
+.settings-panel{order:8}
+.local-compute-panel{order:9}
+.creator-plan-panel{order:10}
+.workspace>footer{order:11}
+
+/* The default journey is import → preview/edit → timeline → export.
+   Advanced AI, publishing, device diagnostics and account settings stay available below. */
+.url-import-panel{order:2}
+.local-import-panel{order:3}
+.editor-grid{order:4}
+.timeline-panel{order:5}
+.export-panel{order:6}
+.first-run-assistant{order:1}
+.workspace-heading{order:0}
+
+@media(max-width:900px){
+ .app-shell{grid-template-columns:1fr}
+ .sidebar{display:flex;position:sticky;top:58px;z-index:4;height:auto;overflow-x:auto;overflow-y:hidden;flex-direction:row;align-items:center;gap:6px;padding:8px 10px;border:0;border-bottom:1px solid #292b3b;background:rgba(13,14,22,.96)}
+ .sidebar .side-label,.sidebar .side-divider,.sidebar .tool-item,.sidebar-footer{display:none}
+ .nav-item{white-space:nowrap;flex:none;min-height:37px;padding:8px 12px;font-size:11px}
+ .workspace{padding:18px 14px}
+ .editor-grid{grid-template-columns:1fr}
+ .inspector{position:static;max-height:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .inspector h3,.setting-note{grid-column:1/-1}
+ .preview-stage{height:clamp(260px,58vw,440px)}
+}
+@media(max-width:600px){
+ .topbar{height:58px;padding-inline:10px;gap:8px}
+ .brand{font-size:16px;gap:7px}.brand-mark{width:31px;height:31px;border-radius:10px}
+ .top-actions{gap:5px;align-items:center}
+ .points-balance{font-size:9px;padding:5px 7px}
+ .export-btn{font-size:10px;padding:8px 9px;border-radius:8px}
+ .workspace{padding:14px 10px}
+ .workspace-heading{align-items:flex-start;gap:10px;padding-bottom:15px;margin-bottom:12px}
+ .workspace-heading h1{font-size:23px}
+ .workspace-heading p{font-size:10px;max-width:250px}
+ .workspace-heading .new-project{max-width:42%;min-height:38px;padding:7px 9px;font-size:10px}
+ .url-import-panel,.local-import-panel{padding:14px;border-radius:13px;margin-bottom:10px}
+ .url-import-controls{flex-direction:column}
+ .url-import-controls input,.url-import-controls button{width:100%;min-height:43px}
+ .local-import-panel{align-items:stretch;gap:10px}
+ .local-import-icon{display:grid;flex:none}
+ .local-import-panel button{width:100%}
+ .editor-grid{gap:10px}
+ .preview-stage{height:245px;min-height:210px}
+ .panel-top,.preview-controls{height:42px;padding-inline:10px}
+ .preview-controls{gap:6px}
+ .seek-slider{min-width:35px}
+ .preview-controls .small-btn{padding:6px 7px;font-size:9px}
+ .inspector{grid-template-columns:repeat(2,minmax(0,1fr));padding:13px;gap:11px}
+ .inspector h3{font-size:13px}
+ .setting-group label{font-size:10px}
+ .setting-group select{min-height:38px;font-size:10px;padding:8px}
+ .setting-note{font-size:9px;line-height:1.8}
+ .timeline-panel{padding:13px}
+ .timeline-ruler{font-size:8px}
+ .timeline-footer{font-size:8px;gap:8px}
+ .creator-dashboard{padding:14px;margin-top:12px}
+ .dashboard-intro h2{font-size:17px}
+ .dashboard-grid{grid-template-columns:1fr}
+ .dashboard-card{padding:12px}
+ .settings-panel{padding:13px}
+ .settings-grid{grid-template-columns:1fr}
+ .export-panel{align-items:flex-start;gap:10px;flex-direction:column}
+ .progress-wrap{min-width:0;width:100%}
+ .progress-wrap progress{flex:1}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}

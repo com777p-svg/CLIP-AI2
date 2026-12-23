@@ -44,16 +44,16 @@
         </section>
 
         <section class="url-import-panel" aria-labelledby="urlImportTitle">
-          <div class="url-import-copy"><b id="urlImportTitle">التحقق من رابط فيديو</b><span>افحص الرابط أولاً قبل فتحه أو استخدامه</span></div>
-          <div class="url-import-controls"><input id="videoUrlInput" type="url" inputmode="url" maxlength="2048" placeholder="الصق رابط YouTube أو Twitch أو منصة أخرى" aria-label="رابط الفيديو"><button class="primary-btn" id="inspectUrlBtn" type="button">التحقق من الرابط</button></div>
-          <p id="urlImportStatus" class="url-import-status" role="status" aria-live="polite">هذه الخطوة تتحقق من صيغة الرابط والمنصة فقط؛ لا يتم تنزيل الفيديو حتى تتوفر وسيلة استيراد رسمية ومصرح بها.</p>
+          <div class="url-import-copy"><b id="urlImportTitle">استيراد من رابط فيديو</b><span>للروابط المباشرة لملفات الفيديو؛ روابط المنصات قد تتطلب طريقة استيراد رسمية منفصلة</span></div>
+          <div class="url-import-controls"><input id="videoUrlInput" type="url" inputmode="url" maxlength="2048" placeholder="الصق رابط ملف فيديو مباشر مثل MP4 أو WebM" aria-label="رابط الفيديو"><button class="primary-btn" id="inspectUrlBtn" type="button">استيراد الرابط</button></div>
+          <p id="urlImportStatus" class="url-import-status" role="status" aria-live="polite">سيظهر الفيديو في المعاينة بعد استيراد ملف مباشر بنجاح. فحص رابط منصة لا يعني تنزيل الفيديو منها.</p>
         </section>
         <section class="local-import-panel" id="localDropZone" aria-labelledby="localImportTitle">
           <div class="local-import-icon" aria-hidden="true">⇧</div>
           <div class="local-import-copy">
             <b id="localImportTitle">أو استورد الفيديو مباشرة من جهازك</b>
-            <span>اختر فيديو واحدًا أو عدة فيديوهات، أو اسحبها إلى هذه المنطقة. تتم إضافتها إلى مساحة العمل داخل المتصفح دون رفعها إلى خادم في هذه النسخة.</span>
-            <p id="localImportStatus" role="status" aria-live="polite">لم تتم إضافة ملفات بعد.</p>
+            <span>اختر فيديو من الهاتف أو الكمبيوتر. ستظهر معاينته مباشرة داخل المحرر، وتبقى الملفات على جهازك في هذه النسخة.</span>
+            <p id="localImportStatus" role="status" aria-live="polite">بانتظار اختيار فيديو.</p>
           </div>
           <button class="primary-btn" id="chooseLocalFilesBtn" type="button">اختيار ملفات الفيديو</button>
         </section>

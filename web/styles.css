@@ -112,3 +112,38 @@
 .account-card .eyebrow{color:#c0a9ff}
 .url-import-panel{margin-top:4px}
 @media(max-width:700px){.settings-grid{grid-template-columns:1fr}.first-run-assistant{padding:17px}.first-run-assistant h2{font-size:19px}}
+
+
+/* CLIP AI workspace: clear import-to-preview-to-editing hierarchy */
+.workspace{display:flex;flex-direction:column;gap:0}
+.workspace-heading{order:0}
+.first-run-assistant{order:1}
+.url-import-panel{order:2}
+.local-import-panel{order:3}
+.editor-grid{order:4}
+.timeline-panel{order:5}
+.audio-track-panel{order:6}
+.export-panel{order:7}
+.creator-dashboard{order:8}
+.settings-panel{order:9}
+.local-compute-panel{order:10}
+.workspace>footer{order:11}
+.url-import-panel,.local-import-panel{box-shadow:0 8px 24px #0002}
+.url-import-panel{background:linear-gradient(145deg,#171622,#13131c);border-color:#343247}
+.local-import-panel{background:linear-gradient(145deg,#1b1928,#14141e);border-style:solid;border-color:#44385e}
+.editor-grid{margin-top:2px}
+.preview-panel{border-radius:15px}
+.preview-stage{min-height:260px}
+.preview-stage video{display:block;max-width:100%;object-fit:contain}
+.creator-dashboard{background:linear-gradient(145deg,#171522,#11111a);border-color:#302d40}
+.dashboard-grid{align-items:start}
+.dashboard-card{box-shadow:0 5px 18px #0002}
+.dashboard-card,.preview-panel,.timeline-panel,.inspector,.export-panel{border-color:#302f40}
+.url-import-status,.local-import-copy p{line-height:1.8}
+@media(max-width:600px){
+ .workspace{padding:14px 10px}
+ .workspace-heading{align-items:flex-start;gap:10px}
+ .workspace-heading .new-project{max-width:46%;white-space:normal}
+ .url-import-panel,.local-import-panel{border-radius:12px;padding:13px}
+ .preview-stage{height:230px;min-height:190px}
+}

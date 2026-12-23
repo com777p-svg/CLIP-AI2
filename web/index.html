@@ -141,6 +141,12 @@
               <label class="visual-consent"><input id="settingsLearningConsent" type="checkbox"> السماح بإرسال أمثلة المونتاج وتقييماتي.</label>
               <p class="feature-disclaimer">هذه الخيارات اختيارية. التحليل المحلي لا يحتاج إلى إرسال الصور أو أمثلة المونتاج.</p>
             </section>
+            <section class="dashboard-card">
+              <div class="dashboard-card-heading"><div><span class="eyebrow">GEMINI API</span><h3>مزود الذكاء الاصطناعي</h3></div><span class="feature-tag">اتصال عبر Netlify</span></div>
+              <p>يستخدم CLIP AI واجهة Gemini من خلال خادم Netlify. يبقى مفتاح API داخل إعدادات الخادم ولا يُرسل إلى المتصفح.</p>
+              <p class="dashboard-status">اسم المتغير المطلوب في Netlify: <bdi>GEMINI_API_KEY</bdi></p>
+              <p class="feature-disclaimer">بعد إضافة المفتاح في متغيرات البيئة، أعد نشر نسخة المعاينة ثم اختبر التحليل بحساب مسجّل الدخول. لا تضع المفتاح في GitHub أو داخل الموقع.</p>
+            </section>
           </div>
         </section>
         <section class="local-compute-panel" aria-labelledby="localComputeTitle">

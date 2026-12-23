@@ -30,7 +30,7 @@ async function getFirebaseJwks() {
 }
 
 async function validateFirebaseToken(token, env = process.env) {
-  const projectId = String(env.FIREBASE_PROJECT_ID || env.VITE_FIREBASE_PROJECT_ID || "").trim();
+  const projectId = String(env.FIREBASE_PROJECT_ID || env.VITE_FIREBASE_PROJECT_ID || "sopprt-plyer").trim();
   if (!projectId) throw new Error("إعداد Firebase Project ID مفقود في Netlify.");
   const parts = String(token).split(".");
   if (parts.length !== 3) throw new Error("جلسة الدخول غير صالحة. سجّل الدخول مجددًا.");

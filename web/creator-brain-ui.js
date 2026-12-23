@@ -269,7 +269,19 @@ byId('buildBrainPackage')?.addEventListener('click', () => {
   try { buildPackage(); } catch (error) { setStatus('brainStatus', error.message, true); }
 });
 byId('downloadBrainPackage')?.addEventListener('click', downloadPackage);
-byId('createAiClipsBtn')?.addEventListener('click', () => {
+async function requireAccountForVideoCreation() {
+  try {
+    const me = await controlGetMe();
+    if (me?.user) return true;
+  } catch {}
+  setStatus('brainStatus', 'إنشاء المقاطع والتصدير يتطلبان تسجيل الدخول أولاً. افتح قسم الحساب لتسجيل الدخول أو إنشاء حساب.', true);
+  const settingsTab = document.querySelector('[data-tab="settings"]');
+  if (settingsTab) settingsTab.click();
+  setTimeout(() => byId('accountPanel')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+  return false;
+}
+byId('createAiClipsBtn')?.addEventListener('click', async () => {
+  if (!(await requireAccountForVideoCreation())) return;
   const moments = [...document.querySelectorAll('[data-moment-index]:checked')]
     .map(input => brainState.review?.moments[Number(input.dataset.momentIndex)])
     .filter(moment => moment && Number.isFinite(Number(moment.start)) && Number.isFinite(Number(moment.end)) && Number(moment.end) > Number(moment.start))
@@ -299,6 +311,19 @@ async function refreshAccount() {
     setStatus('accountServerStatus', health.configured ? 'Firebase Auth وFirestore جاهزان بعد إعداد المشروع.' : 'Firebase غير مربوط بعد. أضف إعدادات VITE_FIREBASE_* ثم أعد البناء.');
   } catch (error) { setStatus('accountServerStatus', error.message, true); }
 }
+// Require an authenticated account before any MP4 export starts.
+let exportGateReplay = false;
+document.addEventListener('click', async event => {
+  const button = event.target.closest?.('#exportBtn');
+  if (!button || exportGateReplay) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (!(await requireAccountForVideoCreation())) return;
+  exportGateReplay = true;
+  button.click();
+  exportGateReplay = false;
+}, true);
+
 byId('accountForm')?.addEventListener('submit', async event => {
   event.preventDefault();
   const email = byId('accountEmail').value.trim();

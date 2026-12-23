@@ -282,7 +282,50 @@ window.addEventListener('clipai:create-clips-from-ai', event => {
  }
  window.dispatchEvent(new CustomEvent('clipai:ai-clips-created', { detail: { created: created.length, skipped: moments.length - created.length } }));
 });
-function addFiles(files){if(!ensureServiceConsent())return;const {videos:validFiles,rejectedCount:rejected}=partitionMediaFiles(files);for(const file of validFiles){const url=URL.createObjectURL(file);const clip={id:uid(),file,url,name:file.name,start:0,end:0,duration:0};const probe=document.createElement('video');probe.preload='metadata';probe.src=url;probe.onloadedmetadata=()=>{clip.duration=probe.duration;clip.end=probe.duration;const saved=state.pendingProject?.clips?.find(item=>item.name===clip.name);if(saved){clip.start=Math.max(0,Math.min(Number(saved.start)||0,Math.max(0,clip.duration-.1)));clip.end=Math.max(clip.start+.1,Math.min(Number(saved.end)||clip.duration,clip.duration));}if(!state.selected)state.selected=clip.id;render();if(state.selected===clip.id)selectClip(clip.id)};probe.onerror=()=>{toast('تعذر قراءة '+file.name);state.clips=state.clips.filter(item=>item.id!==clip.id);URL.revokeObjectURL(url);render()};state.clips.push(clip)}const status=$('localImportStatus');if(status)status.textContent=validFiles.length?validFiles.length+' ملف فيديو تمت إضافته إلى مساحة العمل محليًا.'+(rejected?' تم تجاهل '+rejected+' ملف غير فيديو.':''):('لم تتم إضافة فيديو؛ تم تجاهل '+rejected+' ملف غير فيديو.');if(validFiles.length){render();toast('تمت إضافة '+validFiles.length+' فيديو إلى الخط الزمني'+(rejected?'، وتم تجاهل '+rejected+' ملف غير مدعوم':''))}else toast('اختر ملف فيديو مدعومًا فقط')}
+function addFiles(files){
+ if(!ensureServiceConsent())return;
+ const {videos:validFiles,rejectedCount:rejected}=partitionMediaFiles(files);
+ const added=[];
+ for(const file of validFiles){
+  const url=URL.createObjectURL(file);
+  const clip={id:uid(),file,url,name:file.name,start:0,end:0,duration:0};
+  state.clips.push(clip);added.push(clip);
+ }
+ if(added.length){
+  // Select immediately so the preview starts loading while metadata is read.
+  state.selected=added[0].id;
+  render();
+  selectClip(added[0].id);
+  for(const clip of added){
+   const probe=document.createElement('video');
+   probe.preload='metadata';
+   probe.onloadedmetadata=()=>{
+    if(!Number.isFinite(probe.duration)||probe.duration<=0)return;
+    clip.duration=probe.duration;clip.end=probe.duration;
+    const saved=state.pendingProject?.clips?.find(item=>item.name===clip.name);
+    if(saved){
+     clip.start=Math.max(0,Math.min(Number(saved.start)||0,Math.max(0,clip.duration-.1)));
+     clip.end=Math.max(clip.start+.1,Math.min(Number(saved.end)||clip.duration,clip.duration));
+    }
+    if(state.selected===clip.id)selectClip(clip.id);
+    else render();
+    probe.removeAttribute('src');probe.load();
+   };
+   probe.onerror=()=>{
+    if(!clip.duration)toast('تعذر قراءة بيانات '+clip.name+'؛ تحقق من صيغة الفيديو.');
+    probe.removeAttribute('src');probe.load();
+   };
+   probe.src=clip.url;
+   probe.load();
+  }
+ }
+ const status=$('localImportStatus');
+ if(status)status.textContent=added.length
+  ?added.length+' فيديو تمت إضافته. تظهر المعاينة الآن داخل المحرر.'+(rejected?' تم تجاهل '+rejected+' ملف غير فيديو.':'')
+  :('لم تتم إضافة فيديو؛ تم تجاهل '+rejected+' ملف غير فيديو.');
+ if(added.length)toast('تم استيراد '+added.length+' فيديو وفتح المعاينة');
+ else toast('اختر ملف فيديو مدعومًا فقط');
+}
 const stage=$('previewStage');['dragenter','dragover'].forEach(type=>stage.addEventListener(type,e=>{e.preventDefault();stage.classList.add('drag-active')}));['dragleave','drop'].forEach(type=>stage.addEventListener(type,e=>{e.preventDefault();stage.classList.remove('drag-active')}));stage.addEventListener('drop',e=>{const files=[...(e.dataTransfer?.files||[])];const {videos}=partitionMediaFiles(files);if(videos.length)addFiles(files);else toast('أسقط ملفات فيديو مدعومة لإضافتها')});
 $('addMediaBtn').onclick=$('addMediaTop').onclick=$('chooseFileBtn').onclick=$('chooseLocalFilesBtn').onclick=requestVideoImport;
 const localDropZone=$('localDropZone');

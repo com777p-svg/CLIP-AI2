@@ -388,3 +388,47 @@ byId('brainAiAnalyzeBtn')?.addEventListener('click', async event => {
     button.textContent = 'تحليل ذكي عبر مزوّد AI';
   }
 });
+
+
+// First-run creator assistant: collect optional AI sharing choices before the workspace.
+const FIRST_RUN_KEY = 'clipai-first-run-assistant-v1';
+function syncConsentControls(visual, learning) {
+  if (byId('brainVisualConsent')) byId('brainVisualConsent').checked = visual;
+  if (byId('brainLearningConsent')) byId('brainLearningConsent').checked = learning;
+  if (byId('settingsVisualConsent')) byId('settingsVisualConsent').checked = visual;
+  if (byId('settingsLearningConsent')) byId('settingsLearningConsent').checked = learning;
+}
+try {
+  const saved = JSON.parse(localStorage.getItem(FIRST_RUN_KEY) || 'null');
+  const assistant = byId('firstRunAssistant');
+  if (assistant) assistant.hidden = saved?.completed === true;
+  if (saved?.completed) syncConsentControls(saved.visual === true, saved.learning === true);
+} catch {
+  if (byId('firstRunAssistant')) byId('firstRunAssistant').hidden = false;
+}
+byId('firstRunContinue')?.addEventListener('click', () => {
+  const visual = byId('firstRunVisualConsent')?.checked === true;
+  const learning = byId('firstRunLearningConsent')?.checked === true;
+  const record = { completed: true, visual, learning, completedAt: new Date().toISOString() };
+  try { localStorage.setItem(FIRST_RUN_KEY, JSON.stringify(record)); }
+  catch { setStatus('brainStatus', 'تعذر حفظ تفضيلاتك على هذا الجهاز. تحقق من مساحة تخزين المتصفح.', true); return; }
+  syncConsentControls(visual, learning);
+  byId('firstRunAssistant').hidden = true;
+  document.querySelector('.workspace-heading')?.scrollIntoView({ behavior: 'smooth' });
+});
+byId('settingsVisualConsent')?.addEventListener('change', event => {
+  const visual = event.target.checked;
+  if (byId('brainVisualConsent')) byId('brainVisualConsent').checked = visual;
+  try {
+    const current = JSON.parse(localStorage.getItem(FIRST_RUN_KEY) || '{}');
+    localStorage.setItem(FIRST_RUN_KEY, JSON.stringify({ ...current, completed: true, visual }));
+  } catch {}
+});
+byId('settingsLearningConsent')?.addEventListener('change', event => {
+  const learning = event.target.checked;
+  if (byId('brainLearningConsent')) byId('brainLearningConsent').checked = learning;
+  try {
+    const current = JSON.parse(localStorage.getItem(FIRST_RUN_KEY) || '{}');
+    localStorage.setItem(FIRST_RUN_KEY, JSON.stringify({ ...current, completed: true, learning }));
+  } catch {}
+});

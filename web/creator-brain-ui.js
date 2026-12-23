@@ -414,7 +414,9 @@ byId('firstRunContinue')?.addEventListener('click', () => {
   catch { setStatus('brainStatus', 'تعذر حفظ تفضيلاتك على هذا الجهاز. تحقق من مساحة تخزين المتصفح.', true); return; }
   syncConsentControls(visual, learning);
   byId('firstRunAssistant').hidden = true;
-  document.querySelector('.workspace-heading')?.scrollIntoView({ behavior: 'smooth' });
+  byId('settingsPanel')?.removeAttribute('hidden');
+  document.querySelectorAll('[data-tab]').forEach(item => item.classList.toggle('active', item.dataset.tab === 'settings'));
+  byId('settingsPanel')?.scrollIntoView({ behavior: 'smooth' });
 });
 byId('settingsVisualConsent')?.addEventListener('change', event => {
   const visual = event.target.checked;

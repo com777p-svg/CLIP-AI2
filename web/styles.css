@@ -92,3 +92,23 @@
 .editorial-guidance>b,.editorial-learning>b{font-size:12px;color:#d9caff}
 .editorial-guidance p b{color:#d9caff}
 .editorial-guidance>small{font-size:9px;line-height:1.7;color:var(--muted)}
+
+
+/* First-run assistant and centralized settings */
+.first-run-assistant{margin:0 0 18px;padding:24px;border:1px solid #6e55a8;border-radius:18px;background:radial-gradient(ellipse at 90% 0%,#6543a855,transparent 48%),linear-gradient(145deg,#211a35,#12121b);box-shadow:0 12px 38px #0005}
+.first-run-assistant[hidden],.settings-panel[hidden]{display:none!important}
+.first-run-assistant h2{font-size:22px;margin:7px 0}.first-run-assistant>p{font-size:12px;line-height:1.9;color:#c5bfd3}
+.first-run-mark{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:#7654d9;color:white;font-weight:800;margin-bottom:12px}
+.first-run-assistant .visual-consent{display:flex;gap:10px;align-items:flex-start;margin:12px 0;padding:12px;border:1px solid #3b3450;border-radius:10px;background:#171522;font-size:12px;line-height:1.8}
+.first-run-assistant .visual-consent input{margin-top:5px;accent-color:#8b68ee;flex:none}
+.first-run-note{border-right:3px solid #8b68ee;padding:7px 10px;background:#171522;border-radius:7px}
+.first-run-assistant>button{width:100%;margin-top:10px}
+.settings-panel{margin:18px 0;padding:18px;border:1px solid #51436f;border-radius:17px;background:linear-gradient(145deg,#1b1927,#111119)}
+.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.settings-grid>.dashboard-card{min-width:0}
+.settings-grid .visual-consent{display:flex;gap:9px;align-items:flex-start;margin:12px 0;font-size:11px;line-height:1.8;color:#d6d0e3}
+.settings-grid .visual-consent input{margin-top:4px;accent-color:#8b68ee;flex:none}
+.account-card{background:linear-gradient(145deg,#25203a,#171522);border-color:#6851a0;box-shadow:0 8px 28px #0004}
+.account-card .eyebrow{color:#c0a9ff}
+.url-import-panel{margin-top:4px}
+@media(max-width:700px){.settings-grid{grid-template-columns:1fr}.first-run-assistant{padding:17px}.first-run-assistant h2{font-size:19px}}

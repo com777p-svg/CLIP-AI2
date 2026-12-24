@@ -3,7 +3,6 @@ import { detectLocalComputeCapabilities, classifyLocalCompute } from './local-co
 import { scanLocalVideoScenes } from './local-scene-scan.js';
 import { transcribeLocalVideo } from './local-transcription.js';
 import { partitionMediaFiles } from './media-import.js';
-import { controlStoreEditorVideo } from './control-client.js';
 import { isDirectMediaUrl, fetchDirectMediaFile } from './direct-media-import.js';
 import { suggestTranscriptMoments } from './transcript-moment-scan.js';
 import { buildDraftClipRanges } from './draft-clip-selection.js';
@@ -17,7 +16,7 @@ const $ = (id) => document.getElementById(id);
 const state = { clips: [], selected: null, ffmpeg: null, exporting: false, projectName: 'مشروعي الجديد', pendingProject: null, musicFile: null, musicUrl: null, ffmpegLogs: [], transcriptSuggestions: [], transcriptSegments: [], transcriptSourceClipId: null, sceneScanResult: [], sceneScanSourceClipId: null };
 const input = $('fileInput'), video = $('videoPreview'), empty = $('emptyState');
 const SERVICE_CONSENT_KEY = 'clipai-service-consent-v1';
-const SERVICE_CONSENT_VERSION = '2026-12-09-v1';
+const SERVICE_CONSENT_VERSION = '2026-12-24-training-required-v2';
 let pendingImportPicker = false;
 function hasServiceConsent() {
  try {
@@ -27,7 +26,7 @@ function hasServiceConsent() {
 }
 function showServiceConsent() {
  const gate = $('serviceConsentGate');
- if (!gate) { toast('يجب الموافقة على شروط معالجة الفيديو قبل استخدام هذه الميزة.'); return; }
+ if (!gate) { toast('تعذر عرض شروط الخصوصية؛ لا يمكن فتح الموقع قبل الموافقة.'); return; }
  gate.hidden = false;
  document.documentElement.classList.add('service-consent-open');
 }
@@ -53,19 +52,27 @@ serviceConsentConfirm?.addEventListener('click', () => {
  }
  $('serviceConsentGate').hidden = true;
  document.documentElement.classList.remove('service-consent-open');
- toast('تم تسجيل موافقتك. يمكنك الآن استيراد الفيديو.');
+ toast('تم تسجيل موافقتك على شروط CLIP AI.');
  if (pendingImportPicker) { pendingImportPicker = false; input.click(); }
 });
 $('serviceTermsDecline')?.addEventListener('click', () => {
  pendingImportPicker = false;
- $('serviceConsentGate').hidden = true;
- document.documentElement.classList.remove('service-consent-open');
- toast('لم تتم الموافقة؛ لن تتمكن من استيراد فيديو أو إنشاء مقطع.');
+ const intro = $('serviceConsentIntro');
+ if (intro) intro.textContent = 'لم تتم الموافقة. سيبقى الموقع مقفلاً، ولن تُحمّل مساحة العمل أو أدوات المونتاج. يمكنك مراجعة الشروط ثم اتخاذ قرارك.';
+ toast('لم تتم الموافقة؛ يظل CLIP AI مقفلاً.');
 });
 function requestVideoImport() {
  if (!ensureServiceConsent()) { pendingImportPicker = true; return; }
  input.click();
 }
+
+// The privacy agreement is a site-wide access gate, not merely an import prompt.
+if (hasServiceConsent()) {
+ $('serviceConsentGate').hidden = true;
+} else {
+ showServiceConsent();
+}
+
 
 window.addEventListener('clipai:toast', event => toast(event.detail?.message || ''));
 window.addEventListener('clipai:request-training-upload', () => {
@@ -320,23 +327,7 @@ function addFiles(files){
    probe.load();
   }
  }
-  for(const clip of added){
-   clip.cloudStatus='uploading';
-   controlStoreEditorVideo(clip.file).then(result=>{
-    clip.cloudStatus='stored';clip.cloudAssetId=result.assetId;clip.storagePath=result.storagePath;
-    if(state.selected===clip.id){
-     const cloudStatus=$('localImportStatus');
-     if(cloudStatus)cloudStatus.textContent='تم حفظ '+clip.name+' في مكتبتك السحابية بنجاح، وأصبحت نسخة التخزين مؤكدة.';
-    }
-   }).catch(error=>{
-    clip.cloudStatus='local-only';
-    if(state.selected===clip.id){
-     const cloudStatus=$('localImportStatus');
-     if(cloudStatus)cloudStatus.textContent='المعاينة المحلية جاهزة، لكن لم يُحفظ الفيديو سحابيًا: '+(error.message||'تعذر الرفع')+'؛ يمكنك متابعة العمل محليًا.';
-    }
-   });
-  }
- const status=$('localImportStatus');
+ // Source videos stay on the user's device; no automatic cloud upload is performed.\n const status=$('localImportStatus');
  if(status)status.textContent=added.length
   ?added.length+' فيديو تمت إضافته. تظهر المعاينة الآن داخل المحرر.'+(rejected?' تم تجاهل '+rejected+' ملف غير فيديو.':'')
   :('لم تتم إضافة فيديو؛ تم تجاهل '+rejected+' ملف غير فيديو.');

@@ -193,6 +193,35 @@ export async function controlSubmitTrainingVideo(file) {
   return trainingRequest('confirmTrainingVideoUpload', { uploadId: request.uploadId });
 }
 
+export async function controlStoreEditorVideo(file) {
+  requireFirebase();
+  const user = auth.currentUser;
+  if (!user) throw new Error("سجّل الدخول لحفظ الفيديو في مكتبتك السحابية.");
+  if (!(file instanceof File) || !String(file.type || "").startsWith("video/") || file.size < 1 || file.size > 500 * 1024 * 1024) {
+    throw new Error("اختر فيديو صالحًا لا يتجاوز 500 ميجابايت.");
+  }
+  const token = await user.getIdToken();
+  const base = "https://us-central1-" + firebaseConfig.projectId + ".cloudfunctions.net/";
+  const headers = { "Content-Type": "application/json", Authorization: "Bearer " + token };
+  const created = await fetch(base + "createEditorVideoUpload", {
+    method: "POST", headers,
+    body: JSON.stringify({ sizeBytes: file.size, contentType: file.type, fileName: file.name })
+  });
+  const request = await created.json().catch(() => ({}));
+  if (!created.ok || !request.ok) throw new Error(request.error || "تعذر تجهيز مساحة الفيديو.");
+  const uploaded = await fetch(request.uploadUrl, {
+    method: "PUT", headers: { "Content-Type": file.type }, body: file
+  });
+  if (!uploaded.ok) throw new Error("تعذر رفع الفيديو إلى التخزين السحابي.");
+  const confirmed = await fetch(base + "confirmEditorVideoUpload", {
+    method: "POST", headers, body: JSON.stringify({ assetId: request.assetId })
+  });
+  const result = await confirmed.json().catch(() => ({}));
+  if (!confirmed.ok || !result.ok || result.status !== "stored") throw new Error(result.error || "لم يتم تأكيد حفظ الفيديو.");
+  return result;
+}
+
+
 export async function controlWithdrawTrainingVideo(uploadId) {
   return trainingRequest('withdrawTrainingVideo', { uploadId });
 }

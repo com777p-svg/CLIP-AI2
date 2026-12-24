@@ -100,7 +100,7 @@ export async function controlAnalyzeWithAI(segments, scenes = [], frames = [], l
   const user = auth.currentUser;
   if (!user) throw new Error('سجّل الدخول أولاً لاستخدام تحليل AI السحابي.');
   const configuredEndpoint = String(env.VITE_CLIPAI_AI_API_URL || '').trim();
-  const endpoint = configuredEndpoint || ('https://us-central1-' + firebaseConfig.projectId + '.cloudfunctions.net/analyzeVideoWithAI');
+  const endpoint = configuredEndpoint || '/.netlify/functions/ai-provider-api';
   const token = await user.getIdToken();
   const response = await fetch(endpoint, {
     method: 'POST',
@@ -192,6 +192,35 @@ export async function controlSubmitTrainingVideo(file) {
   if (!upload.ok) throw new Error('تعذر رفع الفيديو إلى مساحة التدريب الخاصة.');
   return trainingRequest('confirmTrainingVideoUpload', { uploadId: request.uploadId });
 }
+
+export async function controlStoreEditorVideo(file) {
+  requireFirebase();
+  const user = auth.currentUser;
+  if (!user) throw new Error("سجّل الدخول لحفظ الفيديو في مكتبتك السحابية.");
+  if (!(file instanceof File) || !String(file.type || "").startsWith("video/") || file.size < 1 || file.size > 500 * 1024 * 1024) {
+    throw new Error("اختر فيديو صالحًا لا يتجاوز 500 ميجابايت.");
+  }
+  const token = await user.getIdToken();
+  const base = "https://us-central1-" + firebaseConfig.projectId + ".cloudfunctions.net/";
+  const headers = { "Content-Type": "application/json", Authorization: "Bearer " + token };
+  const created = await fetch(base + "createEditorVideoUpload", {
+    method: "POST", headers,
+    body: JSON.stringify({ sizeBytes: file.size, contentType: file.type, fileName: file.name })
+  });
+  const request = await created.json().catch(() => ({}));
+  if (!created.ok || !request.ok) throw new Error(request.error || "تعذر تجهيز مساحة الفيديو.");
+  const uploaded = await fetch(request.uploadUrl, {
+    method: "PUT", headers: { "Content-Type": file.type }, body: file
+  });
+  if (!uploaded.ok) throw new Error("تعذر رفع الفيديو إلى التخزين السحابي.");
+  const confirmed = await fetch(base + "confirmEditorVideoUpload", {
+    method: "POST", headers, body: JSON.stringify({ assetId: request.assetId })
+  });
+  const result = await confirmed.json().catch(() => ({}));
+  if (!confirmed.ok || !result.ok || result.status !== "stored") throw new Error(result.error || "لم يتم تأكيد حفظ الفيديو.");
+  return result;
+}
+
 
 export async function controlWithdrawTrainingVideo(uploadId) {
   return trainingRequest('withdrawTrainingVideo', { uploadId });

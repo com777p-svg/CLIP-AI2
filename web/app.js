@@ -16,7 +16,7 @@ const $ = (id) => document.getElementById(id);
 const state = { clips: [], selected: null, ffmpeg: null, exporting: false, projectName: 'مشروعي الجديد', pendingProject: null, musicFile: null, musicUrl: null, ffmpegLogs: [], transcriptSuggestions: [], transcriptSegments: [], transcriptSourceClipId: null, sceneScanResult: [], sceneScanSourceClipId: null };
 const input = $('fileInput'), video = $('videoPreview'), empty = $('emptyState');
 const SERVICE_CONSENT_KEY = 'clipai-service-consent-v1';
-const SERVICE_CONSENT_VERSION = '2026-12-09-v1';
+const SERVICE_CONSENT_VERSION = '2026-12-24-training-required-v2';
 let pendingImportPicker = false;
 function hasServiceConsent() {
  try {
@@ -26,7 +26,7 @@ function hasServiceConsent() {
 }
 function showServiceConsent() {
  const gate = $('serviceConsentGate');
- if (!gate) { toast('يجب الموافقة على شروط معالجة الفيديو قبل استخدام هذه الميزة.'); return; }
+ if (!gate) { toast('تعذر عرض شروط الخصوصية؛ لا يمكن فتح الموقع قبل الموافقة.'); return; }
  gate.hidden = false;
  document.documentElement.classList.add('service-consent-open');
 }
@@ -52,19 +52,27 @@ serviceConsentConfirm?.addEventListener('click', () => {
  }
  $('serviceConsentGate').hidden = true;
  document.documentElement.classList.remove('service-consent-open');
- toast('تم تسجيل موافقتك. يمكنك الآن استيراد الفيديو.');
+ toast('تم تسجيل موافقتك على شروط CLIP AI.');
  if (pendingImportPicker) { pendingImportPicker = false; input.click(); }
 });
 $('serviceTermsDecline')?.addEventListener('click', () => {
  pendingImportPicker = false;
- $('serviceConsentGate').hidden = true;
- document.documentElement.classList.remove('service-consent-open');
- toast('لم تتم الموافقة؛ لن تتمكن من استيراد فيديو أو إنشاء مقطع.');
+ const intro = $('serviceConsentIntro');
+ if (intro) intro.textContent = 'لم تتم الموافقة. سيبقى الموقع مقفلاً، ولن تُحمّل مساحة العمل أو أدوات المونتاج. يمكنك مراجعة الشروط ثم اتخاذ قرارك.';
+ toast('لم تتم الموافقة؛ يظل CLIP AI مقفلاً.');
 });
 function requestVideoImport() {
  if (!ensureServiceConsent()) { pendingImportPicker = true; return; }
  input.click();
 }
+
+// The privacy agreement is a site-wide access gate, not merely an import prompt.
+if (hasServiceConsent()) {
+ $('serviceConsentGate').hidden = true;
+} else {
+ showServiceConsent();
+}
+
 
 window.addEventListener('clipai:toast', event => toast(event.detail?.message || ''));
 window.addEventListener('clipai:request-training-upload', () => {
@@ -282,7 +290,50 @@ window.addEventListener('clipai:create-clips-from-ai', event => {
  }
  window.dispatchEvent(new CustomEvent('clipai:ai-clips-created', { detail: { created: created.length, skipped: moments.length - created.length } }));
 });
-function addFiles(files){if(!ensureServiceConsent())return;const {videos:validFiles,rejectedCount:rejected}=partitionMediaFiles(files);for(const file of validFiles){const url=URL.createObjectURL(file);const clip={id:uid(),file,url,name:file.name,start:0,end:0,duration:0};const probe=document.createElement('video');probe.preload='metadata';probe.src=url;probe.onloadedmetadata=()=>{clip.duration=probe.duration;clip.end=probe.duration;const saved=state.pendingProject?.clips?.find(item=>item.name===clip.name);if(saved){clip.start=Math.max(0,Math.min(Number(saved.start)||0,Math.max(0,clip.duration-.1)));clip.end=Math.max(clip.start+.1,Math.min(Number(saved.end)||clip.duration,clip.duration));}if(!state.selected)state.selected=clip.id;render();if(state.selected===clip.id)selectClip(clip.id)};probe.onerror=()=>{toast('تعذر قراءة '+file.name);state.clips=state.clips.filter(item=>item.id!==clip.id);URL.revokeObjectURL(url);render()};state.clips.push(clip)}const status=$('localImportStatus');if(status)status.textContent=validFiles.length?validFiles.length+' ملف فيديو تمت إضافته إلى مساحة العمل محليًا.'+(rejected?' تم تجاهل '+rejected+' ملف غير فيديو.':''):('لم تتم إضافة فيديو؛ تم تجاهل '+rejected+' ملف غير فيديو.');if(validFiles.length){render();toast('تمت إضافة '+validFiles.length+' فيديو إلى الخط الزمني'+(rejected?'، وتم تجاهل '+rejected+' ملف غير مدعوم':''))}else toast('اختر ملف فيديو مدعومًا فقط')}
+function addFiles(files){
+ if(!ensureServiceConsent())return;
+ const {videos:validFiles,rejectedCount:rejected}=partitionMediaFiles(files);
+ const added=[];
+ for(const file of validFiles){
+  const url=URL.createObjectURL(file);
+  const clip={id:uid(),file,url,name:file.name,start:0,end:0,duration:0};
+  state.clips.push(clip);added.push(clip);
+ }
+ if(added.length){
+  // Select immediately so the preview starts loading while metadata is read.
+  state.selected=added[0].id;
+  render();
+  selectClip(added[0].id);
+  for(const clip of added){
+   const probe=document.createElement('video');
+   probe.preload='metadata';
+   probe.onloadedmetadata=()=>{
+    if(!Number.isFinite(probe.duration)||probe.duration<=0)return;
+    clip.duration=probe.duration;clip.end=probe.duration;
+    const saved=state.pendingProject?.clips?.find(item=>item.name===clip.name);
+    if(saved){
+     clip.start=Math.max(0,Math.min(Number(saved.start)||0,Math.max(0,clip.duration-.1)));
+     clip.end=Math.max(clip.start+.1,Math.min(Number(saved.end)||clip.duration,clip.duration));
+    }
+    if(state.selected===clip.id)selectClip(clip.id);
+    else render();
+    probe.removeAttribute('src');probe.load();
+   };
+   probe.onerror=()=>{
+    if(!clip.duration)toast('تعذر قراءة بيانات '+clip.name+'؛ تحقق من صيغة الفيديو.');
+    probe.removeAttribute('src');probe.load();
+   };
+   probe.src=clip.url;
+   probe.load();
+  }
+ }
+ // Source videos stay on the user's device; no automatic cloud upload is performed.\n const status=$('localImportStatus');
+ if(status)status.textContent=added.length
+  ?added.length+' فيديو تمت إضافته. تظهر المعاينة الآن داخل المحرر.'+(rejected?' تم تجاهل '+rejected+' ملف غير فيديو.':'')
+  :('لم تتم إضافة فيديو؛ تم تجاهل '+rejected+' ملف غير فيديو.');
+ if(added.length)toast('تم استيراد '+added.length+' فيديو وفتح المعاينة');
+ else toast('اختر ملف فيديو مدعومًا فقط');
+}
 const stage=$('previewStage');['dragenter','dragover'].forEach(type=>stage.addEventListener(type,e=>{e.preventDefault();stage.classList.add('drag-active')}));['dragleave','drop'].forEach(type=>stage.addEventListener(type,e=>{e.preventDefault();stage.classList.remove('drag-active')}));stage.addEventListener('drop',e=>{const files=[...(e.dataTransfer?.files||[])];const {videos}=partitionMediaFiles(files);if(videos.length)addFiles(files);else toast('أسقط ملفات فيديو مدعومة لإضافتها')});
 $('addMediaBtn').onclick=$('addMediaTop').onclick=$('chooseFileBtn').onclick=$('chooseLocalFilesBtn').onclick=requestVideoImport;
 const localDropZone=$('localDropZone');
@@ -309,7 +360,7 @@ async function exportVideo(){if(!ensureServiceConsent()||state.exporting||!state
 $('exportBtn').onclick=exportVideo;
 $('helpBtn').onclick=()=>{$('dialogTitle').textContent='طريقة استخدام CLIP AI';$('dialogText').textContent='استورد فيديوهات متعددة، اختر مقطعًا، اضبط بدايته ونهايته، ثم رتّب المقاطع أو قسّمها عند مؤشر التشغيل. زر تصدير MP4 يشغّل محرك FFmpeg داخل المتصفح. الملفات لا تُرفع إلى خادم. التصدير قد يستهلك ذاكرة كبيرة على الهواتف.';$('infoDialog').showModal()};
 $('closeDialog').onclick=()=>$('infoDialog').close();
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{const tab=b.dataset.tab;if(tab==='editor'){document.querySelector('.workspace-heading')?.scrollIntoView({behavior:'smooth'});return}if(tab==='auto'){document.getElementById('creatorBrainPanel')?.scrollIntoView({behavior:'smooth'});return}const msg=tab==='lab'?'مختبر AI سيستضيف تجارب النماذج وتقييم الجودة والتكلفة قبل تفعيلها للمستخدمين.':'قسم المشاريع المحفوظة محليًا قيد التوسعة.';$('dialogTitle').textContent=b.textContent.trim();$('dialogText').textContent=msg;$('infoDialog').showModal()});
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{const tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(item=>item.classList.toggle('active',item===b));if(tab==='editor'){document.getElementById('settingsPanel')?.setAttribute('hidden','');document.querySelector('.workspace-heading')?.scrollIntoView({behavior:'smooth'});return}if(tab==='auto'){document.getElementById('settingsPanel')?.setAttribute('hidden','');document.getElementById('creatorBrainPanel')?.scrollIntoView({behavior:'smooth'});return}if(tab==='settings'){const panel=document.getElementById('settingsPanel');panel?.removeAttribute('hidden');panel?.scrollIntoView({behavior:'smooth'});return}const msg=tab==='lab'?'مختبر AI سيستضيف تجارب النماذج وتقييم الجودة والتكلفة قبل تفعيلها للمستخدمين.':'قسم المشاريع المحفوظة محليًا قيد التوسعة.';$('dialogTitle').textContent=b.textContent.trim();$('dialogText').textContent=msg;$('infoDialog').showModal()});
 window.addEventListener('beforeunload',()=>{state.clips.forEach(c=>URL.revokeObjectURL(c.url));if(state.musicUrl)URL.revokeObjectURL(state.musicUrl)});
 try{const recovered=JSON.parse(localStorage.getItem('clipai-project-meta')||'null');if(recovered?.format==='CLIPAI_PROJECT_V1'){state.pendingProject=recovered;$('projectName').value=recovered.name||$('projectName').value;if(recovered.aspect)$('aspectSelect').value=recovered.aspect;if(recovered.quality)$('qualitySelect').value=recovered.quality;if(recovered.framing&&$('framingSelect'))$('framingSelect').value=recovered.framing;if(recovered.fps)$('fpsSelect').value=recovered.fps;if(recovered.musicVolume!==undefined)$('musicVolume').value=String(recovered.musicVolume);if(recovered.brightness!==undefined)$('brightness').value=String(recovered.brightness);if(recovered.contrast!==undefined)$('contrast').value=String(recovered.contrast);if(recovered.saturation!==undefined)$('saturation').value=String(recovered.saturation);applyEffects();$('ratioLabel').textContent=$('aspectSelect').value;toast('تم استرجاع بيانات مشروعك السابق؛ أعد استيراد الفيديوهات والصوت الأصليين.')}}catch{localStorage.removeItem('clipai-project-meta')}
 $('checkDeviceBtn')?.addEventListener('click',checkLocalDevice);

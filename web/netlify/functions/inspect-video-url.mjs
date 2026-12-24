@@ -72,13 +72,13 @@ export const handler = async (event) => {
   // not proof that the source offers a downloadable media file.
   const sourceName = platform?.name || "مصدر ويب غير مصنف";
 
-  // This endpoint intentionally does not fetch arbitrary URLs. A separate importer
-  // must use an approved provider/API or a user-authorized direct media source.
-  return json(200, {
-    ok: true,
+  // Recognition is not ingestion. Never return a successful import response until
+  // a media adapter has produced a readable video file for the editor.
+  return json(501, {
+    ok: false,
     platform: sourceName,
     recognizedPlatform: Boolean(platform),
-    importStatus: "pending_integration",
-    message: "تم قبول الرابط مبدئيًا من " + sourceName + ". الخطوة التالية هي تحديد طريقة الاستيراد المدعومة لهذا المصدر؛ لم يبدأ تنزيل الفيديو بعد."
+    importStatus: "not_imported",
+    error: "تعرّف CLIP AI على مصدر الرابط (" + sourceName + ")، لكن لم يتم استلام ملف الفيديو بعد. هذا المصدر لا يملك موصل استيراد فعّالًا في النسخة الحالية."
   });
 };

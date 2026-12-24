@@ -59,11 +59,9 @@ if (localOnly) {
   });
 }
 
-if (!readChoice()) {
-  openGate();
-} else if (gate) {
-  gate.hidden = true;
-}
+// Device-to-device task sharing is not part of the current local-first editor.
+ // Do not block first-time entry with this legacy optional feature prompt.
+ if (gate) gate.hidden = true;
 
 const settingsButton = document.createElement("button");
 settingsButton.type = "button";

@@ -3,6 +3,7 @@ import { detectLocalComputeCapabilities, classifyLocalCompute } from './local-co
 import { scanLocalVideoScenes } from './local-scene-scan.js';
 import { transcribeLocalVideo } from './local-transcription.js';
 import { partitionMediaFiles } from './media-import.js';
+import { controlStoreEditorVideo } from './control-client.js';
 import { isDirectMediaUrl, fetchDirectMediaFile } from './direct-media-import.js';
 import { suggestTranscriptMoments } from './transcript-moment-scan.js';
 import { buildDraftClipRanges } from './draft-clip-selection.js';
@@ -319,6 +320,22 @@ function addFiles(files){
    probe.load();
   }
  }
+  for(const clip of added){
+   clip.cloudStatus='uploading';
+   controlStoreEditorVideo(clip.file).then(result=>{
+    clip.cloudStatus='stored';clip.cloudAssetId=result.assetId;clip.storagePath=result.storagePath;
+    if(state.selected===clip.id){
+     const cloudStatus=$('localImportStatus');
+     if(cloudStatus)cloudStatus.textContent='تم حفظ '+clip.name+' في مكتبتك السحابية بنجاح، وأصبحت نسخة التخزين مؤكدة.';
+    }
+   }).catch(error=>{
+    clip.cloudStatus='local-only';
+    if(state.selected===clip.id){
+     const cloudStatus=$('localImportStatus');
+     if(cloudStatus)cloudStatus.textContent='المعاينة المحلية جاهزة، لكن لم يُحفظ الفيديو سحابيًا: '+(error.message||'تعذر الرفع')+'؛ يمكنك متابعة العمل محليًا.';
+    }
+   });
+  }
  const status=$('localImportStatus');
  if(status)status.textContent=added.length
   ?added.length+' فيديو تمت إضافته. تظهر المعاينة الآن داخل المحرر.'+(rejected?' تم تجاهل '+rejected+' ملف غير فيديو.':'')

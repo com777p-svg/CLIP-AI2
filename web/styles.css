@@ -284,3 +284,60 @@ button:not(:disabled):hover{filter:brightness(1.09)}
  .progress-wrap progress{flex:1}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+
+
+/* Mobile-first navigation: keep the editing workflow focused on small screens. */
+.mobile-nav{display:none}
+@media(max-width:850px){
+  .app-shell{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  .mobile-nav{
+    position:fixed;z-index:30;left:0;right:0;bottom:0;
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:5px;padding:7px 10px calc(7px + env(safe-area-inset-bottom,0px));
+    background:rgba(15,15,23,.97);border-top:1px solid var(--line);
+    backdrop-filter:blur(14px)
+  }
+  .mobile-nav button{
+    min-width:0;min-height:48px;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:3px;
+    border:1px solid transparent;border-radius:10px;
+    background:transparent;color:var(--muted);font:inherit;font-size:10px;
+    cursor:pointer
+  }
+  .mobile-nav button span:first-child{font-size:17px;line-height:1.1}
+  .mobile-nav button.active,.mobile-nav button[aria-pressed="true"]{
+    color:#e7dcff;background:#29213b;border-color:#46365f
+  }
+  html[data-mobile-view="editor"] .creator-dashboard,
+  html[data-mobile-view="editor"] .local-compute-panel,
+  html[data-mobile-view="editor"] .creator-plan-panel,
+  html[data-mobile-view="editor"] #settingsPanel{display:none!important}
+  html[data-mobile-view="auto"] .url-import-panel,
+  html[data-mobile-view="auto"] .local-import-panel,
+  html[data-mobile-view="auto"] .editor-grid,
+  html[data-mobile-view="auto"] .timeline-panel,
+  html[data-mobile-view="auto"] .export-panel,
+  html[data-mobile-view="auto"] .creator-plan-panel,
+  html[data-mobile-view="auto"] #settingsPanel{display:none!important}
+  html[data-mobile-view="settings"] .url-import-panel,
+  html[data-mobile-view="settings"] .local-import-panel,
+  html[data-mobile-view="settings"] .creator-dashboard,
+  html[data-mobile-view="settings"] .local-compute-panel,
+  html[data-mobile-view="settings"] .editor-grid,
+  html[data-mobile-view="settings"] .timeline-panel,
+  html[data-mobile-view="settings"] .export-panel,
+  html[data-mobile-view="settings"] .creator-plan-panel{display:none!important}
+  html[data-mobile-view="settings"] .workspace-heading{display:none}
+  html[data-mobile-view="settings"] #settingsPanel{display:block!important}
+  .workspace{padding-bottom:14px}
+  .workspace-heading{align-items:flex-start;gap:10px}
+  .workspace-heading .new-project{flex:none}
+}
+@media(max-width:420px){
+  .topbar{gap:6px}
+  .top-actions{gap:4px}
+  .top-actions .points-balance{font-size:8px;padding:5px 7px}
+  .top-actions .export-btn{padding:8px 9px;font-size:10px}
+  .workspace-heading{flex-direction:column}
+  .workspace-heading .new-project{width:100%}
+}

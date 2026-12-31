@@ -11,6 +11,7 @@ import { buildWatermarkOverlayFilter } from './watermark-render.js';
 import { buildFrameFilter } from './frame-filter.js';
 import { buildSrt } from './subtitle-export.js';
 import { getPlatformExportPreset } from './platform-presets.js';
+import { getVideoUrlImportGuidance } from './video-url-policy.js';
 
 
 const $ = (id) => document.getElementById(id);
@@ -107,38 +108,22 @@ async function inspectVideoUrl(){
  if (!ensureServiceConsent()) return;
  const raw=(urlInput.value||'').trim();
  if(!raw){urlImportStatus.textContent='ألصق رابطًا أولاً.';return}
- inspectUrlBtn.disabled=true;urlImportStatus.textContent='جارٍ فحص الرابط...';
+ const guidance=getVideoUrlImportGuidance(raw);
+ if(!guidance.valid||!guidance.directMedia){
+  urlImportStatus.textContent=guidance.message;
+  return;
+ }
+ inspectUrlBtn.disabled=true;
+ urlImportStatus.textContent='جارٍ جلب ملف الفيديو مباشرة إلى ذاكرة المتصفح...';
  try{
-  if (isDirectMediaUrl(raw)) {
-   urlImportStatus.textContent='تم التعرف على رابط ملف فيديو مباشر. جارٍ جلبه من المصدر...';
-   const file=await fetchDirectMediaFile(raw);
-   addFiles([file]);
-   urlImportStatus.textContent='تم استيراد ملف الفيديو إلى الخط الزمني بنجاح. يمكنك الآن معاينته وتحريره.';
-   return;
-  }
-  let data;
-  try {
-   const response=await fetch('/.netlify/functions/inspect-video-url',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:raw})});
-   data=await response.json().catch(()=>({}));
-   if(!response.ok||!data.ok)throw new Error(data.error||'تعذر التحقق من الرابط');
-   urlImportStatus.textContent=data.message;
-  }catch(error){
-   if(error instanceof TypeError){
-    let parsed;
-    try{parsed=new URL(raw)}catch{throw new Error('صيغة الرابط غير صحيحة.')}
-    const host=parsed.hostname.toLowerCase().replace(/\.$/,'');
-    const octets=host.split('.').map(Number);
-    const ipv4=/^\d{1,3}(\.\d{1,3}){3}$/.test(host);
-    const privateIp=ipv4&&(octets.some(n=>n>255)||octets[0]===0||octets[0]===10||octets[0]===127||octets[0]>=224||(octets[0]===169&&octets[1]===254)||(octets[0]===172&&octets[1]>=16&&octets[1]<=31)||(octets[0]===192&&octets[1]===168));
-    if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.port||!host.includes('.')||host==='localhost'||host.endsWith('.localhost')||host.endsWith('.local')||host.endsWith('.internal')||privateIp||host.includes(':'))throw new Error('نقبل روابط HTTPS العامة فقط.');
-    urlImportStatus.textContent='تم قبول صيغة الرابط مبدئيًا ('+parsed.hostname+'). خدمة فحص المنصات غير متاحة في هذا النشر، ولم يتم تنزيل الفيديو. جرّب رابط ملف فيديو مباشرًا أو استخدم نشر Netlify بعد تفعيل خدمة الفحص.';
-    return;
-   }
-   throw error;
-  }
+  const file=await fetchDirectMediaFile(raw);
+  addFiles([file]);
+  urlImportStatus.textContent='تم استيراد ملف الفيديو إلى الخط الزمني بنجاح. بقي الملف داخل جهازك.';
  }catch(error){
-  urlImportStatus.textContent=error.message||'تعذر الاتصال بخدمة فحص الروابط. أعد المحاولة بعد نشر تحديث الموقع.';
- }finally{inspectUrlBtn.disabled=false}
+  urlImportStatus.textContent=error.message||'تعذر جلب الملف. تأكد أن مصدر الفيديو يسمح بالوصول من المتصفح (CORS).';
+ }finally{
+  inspectUrlBtn.disabled=false;
+ }
 }
 inspectUrlBtn.addEventListener('click',inspectVideoUrl);
 urlInput.addEventListener('keydown',event=>{if(event.key==='Enter')inspectVideoUrl()});

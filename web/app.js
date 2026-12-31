@@ -10,6 +10,7 @@ import { getFreeExportPlan, FREE_EXPORT_MAX_SECONDS, getCoinBalance } from './ex
 import { buildWatermarkOverlayFilter } from './watermark-render.js';
 import { buildFrameFilter } from './frame-filter.js';
 import { buildSrt } from './subtitle-export.js';
+import { getPlatformExportPreset } from './platform-presets.js';
 
 
 const $ = (id) => document.getElementById(id);
@@ -347,7 +348,18 @@ $('splitBtn').onclick=()=>{const c=selected();if(!c)return;const at=video.curren
 $('playBtn').onclick=()=>{const c=selected();if(!c)return;video.currentTime=Math.max(c.start,video.currentTime);video.play()};
 $('stopBtn').onclick=()=>video.pause();
 video.ontimeupdate=()=>{const c=selected();if(!c)return;$('timeReadout').textContent=fmt(video.currentTime)+' / '+fmt(c.duration);$('seekSlider').value=String(video.currentTime);if(video.currentTime>=c.end){video.pause();video.currentTime=c.end}};$('seekSlider').oninput=()=>{const c=selected();if(!c)return;video.currentTime=Math.max(c.start,Math.min(Number($('seekSlider').value),c.end));};
-$('aspectSelect').onchange=()=>{$('ratioLabel').textContent=$('aspectSelect').value;persist()};
+const platformPresetSelect=$('platformPresetSelect');
+platformPresetSelect?.addEventListener('change',()=>{
+ const preset=getPlatformExportPreset(platformPresetSelect.value);
+ if(!preset)return;
+ $('aspectSelect').value=preset.aspect;
+ $('qualitySelect').value=preset.quality;
+ $('fpsSelect').value=preset.fps;
+ $('ratioLabel').textContent=preset.aspect;
+ persist();
+ toast('تم تطبيق قالب '+preset.label);
+});
+$('aspectSelect').onchange=()=>{if(platformPresetSelect)platformPresetSelect.value='custom';$('ratioLabel').textContent=$('aspectSelect').value;persist()};
 function applyEffects(){const b=Number($('brightness').value),c=Number($('contrast').value),sat=Number($('saturation').value);video.style.filter='brightness('+(1+b)+') contrast('+c+') saturate('+sat+')';$('brightnessValue').textContent=b.toFixed(2);$('contrastValue').textContent=c.toFixed(2);$('saturationValue').textContent=sat.toFixed(2);persist()}['brightness','contrast','saturation'].forEach(id=>$(id).addEventListener('input',applyEffects));$('resetEffectsBtn').onclick=()=>{$('brightness').value='0';$('contrast').value='1';$('saturation').value='1';applyEffects();toast('تمت إعادة ضبط الألوان')};
 $('projectName').oninput=persist;
 $('saveProjectBtn').onclick=()=>{const data={format:'CLIPAI_PROJECT_V1',name:$('projectName').value,aspect:$('aspectSelect').value,quality:$('qualitySelect').value,framing:$('framingSelect')?.value||'contain',fps:$('fpsSelect').value,musicVolume:Number($('musicVolume').value),brightness:Number($('brightness').value),contrast:Number($('contrast').value),saturation:Number($('saturation').value),clips:state.clips.map(c=>({name:c.name,start:c.start,end:c.end,duration:c.duration}))};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});download(blob,(data.name||'project')+'.clipai');toast('تم حفظ ملف إعدادات المشروع؛ أعد استيراد الوسائط عند فتحه')};
@@ -360,7 +372,15 @@ async function exportVideo(){if(!ensureServiceConsent()||state.exporting||!state
 $('exportBtn').onclick=exportVideo;
 $('helpBtn').onclick=()=>{$('dialogTitle').textContent='طريقة استخدام CLIP AI';$('dialogText').textContent='استورد فيديوهات متعددة، اختر مقطعًا، اضبط بدايته ونهايته، ثم رتّب المقاطع أو قسّمها عند مؤشر التشغيل. زر تصدير MP4 يشغّل محرك FFmpeg داخل المتصفح. الملفات لا تُرفع إلى خادم. التصدير قد يستهلك ذاكرة كبيرة على الهواتف.';$('infoDialog').showModal()};
 $('closeDialog').onclick=()=>$('infoDialog').close();
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{const tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(item=>item.classList.toggle('active',item===b));if(tab==='editor'){document.getElementById('settingsPanel')?.setAttribute('hidden','');document.querySelector('.workspace-heading')?.scrollIntoView({behavior:'smooth'});return}if(tab==='auto'){document.getElementById('settingsPanel')?.setAttribute('hidden','');document.getElementById('creatorBrainPanel')?.scrollIntoView({behavior:'smooth'});return}if(tab==='settings'){const panel=document.getElementById('settingsPanel');panel?.removeAttribute('hidden');panel?.scrollIntoView({behavior:'smooth'});return}const msg=tab==='lab'?'مختبر AI سيستضيف تجارب النماذج وتقييم الجودة والتكلفة قبل تفعيلها للمستخدمين.':'قسم المشاريع المحفوظة محليًا قيد التوسعة.';$('dialogTitle').textContent=b.textContent.trim();$('dialogText').textContent=msg;$('infoDialog').showModal()});
+document.documentElement.dataset.mobileView='editor';
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
+ const tab=b.dataset.tab;
+ document.documentElement.dataset.mobileView=tab;
+ document.querySelectorAll('[data-tab]').forEach(item=>{
+  const active=item.dataset.tab===tab;
+  item.classList.toggle('active',active);
+  if(item.closest('.mobile-nav'))item.setAttribute('aria-pressed',String(active));
+ });if(tab==='editor'){document.getElementById('settingsPanel')?.setAttribute('hidden','');document.querySelector('.workspace-heading')?.scrollIntoView({behavior:'smooth'});return}if(tab==='auto'){document.getElementById('settingsPanel')?.setAttribute('hidden','');document.getElementById('creatorBrainPanel')?.scrollIntoView({behavior:'smooth'});return}if(tab==='settings'){const panel=document.getElementById('settingsPanel');panel?.removeAttribute('hidden');panel?.scrollIntoView({behavior:'smooth'});return}const msg=tab==='lab'?'مختبر AI سيستضيف تجارب النماذج وتقييم الجودة والتكلفة قبل تفعيلها للمستخدمين.':'قسم المشاريع المحفوظة محليًا قيد التوسعة.';$('dialogTitle').textContent=b.textContent.trim();$('dialogText').textContent=msg;$('infoDialog').showModal()});
 window.addEventListener('beforeunload',()=>{state.clips.forEach(c=>URL.revokeObjectURL(c.url));if(state.musicUrl)URL.revokeObjectURL(state.musicUrl)});
 try{const recovered=JSON.parse(localStorage.getItem('clipai-project-meta')||'null');if(recovered?.format==='CLIPAI_PROJECT_V1'){state.pendingProject=recovered;$('projectName').value=recovered.name||$('projectName').value;if(recovered.aspect)$('aspectSelect').value=recovered.aspect;if(recovered.quality)$('qualitySelect').value=recovered.quality;if(recovered.framing&&$('framingSelect'))$('framingSelect').value=recovered.framing;if(recovered.fps)$('fpsSelect').value=recovered.fps;if(recovered.musicVolume!==undefined)$('musicVolume').value=String(recovered.musicVolume);if(recovered.brightness!==undefined)$('brightness').value=String(recovered.brightness);if(recovered.contrast!==undefined)$('contrast').value=String(recovered.contrast);if(recovered.saturation!==undefined)$('saturation').value=String(recovered.saturation);applyEffects();$('ratioLabel').textContent=$('aspectSelect').value;toast('تم استرجاع بيانات مشروعك السابق؛ أعد استيراد الفيديوهات والصوت الأصليين.')}}catch{localStorage.removeItem('clipai-project-meta')}
 $('checkDeviceBtn')?.addEventListener('click',checkLocalDevice);

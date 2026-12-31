@@ -168,6 +168,7 @@
           </div>
           <aside class="inspector">
             <h3>إعدادات المشروع</h3>
+            <div class="setting-group"><label for="platformPresetSelect">قالب المنصة</label><select id="platformPresetSelect"><option value="custom">إعدادات يدوية</option><option value="vertical-short">TikTok · Reels · Shorts — عمودي 9:16</option><option value="youtube-landscape">YouTube — أفقي 16:9</option><option value="square-feed">Instagram · Facebook — مربع 1:1</option></select><small class="setting-note">قالب سريع للأبعاد المناسبة للمنصة؛ يمكنك تعديل الجودة بعد اختياره.</small></div>
             <div class="setting-group"><label for="aspectSelect">نسبة الأبعاد</label><select id="aspectSelect"><option value="16:9">16:9 — أفقي</option><option value="9:16">9:16 — عمودي</option><option value="1:1">1:1 — مربع</option></select></div>
             <div class="setting-group"><label for="qualitySelect">جودة التصدير</label><select id="qualitySelect"><option value="720">720p — موصى بها</option><option value="1080">1080p</option><option value="480">480p</option></select></div>
             <div class="setting-group"><label for="framingSelect">تأطير الفيديو</label><select id="framingSelect"><option value="contain">إظهار الإطار كاملًا</option><option value="cover">ملء الشاشة بقص مركزي</option></select><small class="setting-note">القص المركزي قد يخفي أجزاء من الصورة؛ راجع المعاينة قبل التصدير.</small></div>
@@ -201,6 +202,11 @@
         <footer>CLIP AI © 2026 <span>نسخة ويب قيد البناء — لا تُغلق الصفحة أثناء التصدير</span></footer>
       </section>
     </main>
+    <nav class="mobile-nav" aria-label="التنقل الرئيسي">
+      <button type="button" data-tab="editor" aria-pressed="true"><span aria-hidden="true">▣</span><span>المحرر</span></button>
+      <button type="button" data-tab="auto" aria-pressed="false"><span aria-hidden="true">✦</span><span>مساعد AI</span></button>
+      <button type="button" data-tab="settings" aria-pressed="false"><span aria-hidden="true">⚙</span><span>الحساب والإعدادات</span></button>
+    </nav>
     <input id="fileInput" type="file" accept="video/*" multiple hidden />
     <input id="audioInput" type="file" accept="audio/*" hidden />
     <input id="projectInput" type="file" accept=".clipai,application/json" hidden />

@@ -3,7 +3,7 @@ import { detectLocalComputeCapabilities, classifyLocalCompute } from './local-co
 import { scanLocalVideoScenes } from './local-scene-scan.js';
 import { transcribeLocalVideo } from './local-transcription.js';
 import { partitionMediaFiles } from './media-import.js';
-import { isDirectMediaUrl, fetchDirectMediaFile } from './direct-media-import.js';
+import { fetchDirectMediaFile } from './direct-media-import.js';
 import { suggestTranscriptMoments } from './transcript-moment-scan.js';
 import { buildDraftClipRanges } from './draft-clip-selection.js';
 import { getFreeExportPlan, FREE_EXPORT_MAX_SECONDS, getCoinBalance } from './export-entitlements.js';

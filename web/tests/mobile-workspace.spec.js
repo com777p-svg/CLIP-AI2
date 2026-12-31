@@ -35,6 +35,22 @@ test("mobile workspace switches between editor, AI and settings without losing t
   expect(pageErrors).toEqual([]);
 });
 
+test("social platform page URLs are explained locally without calling the inactive server endpoint", async ({ page }) => {
+  let inactiveEndpointCalled = false;
+  await page.route("**/.netlify/functions/inspect-video-url", async route => {
+    inactiveEndpointCalled = true;
+    await route.fulfill({ status: 501, contentType: "application/json", body: JSON.stringify({ ok: false }) });
+  });
+
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.locator("#videoUrlInput").fill("https://www.youtube.com/watch?v=example");
+  await page.locator("#inspectUrlBtn").click();
+
+  await expect(page.locator("#urlImportStatus")).toContainText("YouTube");
+  await expect(page.locator("#urlImportStatus")).toContainText("ليس رابط ملف فيديو مباشرًا");
+  expect(inactiveEndpointCalled).toBe(false);
+});
+
 test("platform preset updates the export aspect ratio", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
   await page.locator("#platformPresetSelect").selectOption("vertical-short");

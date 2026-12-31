@@ -61,7 +61,24 @@ export async function controlSignInWithGoogle() {
   requireFirebase();
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  const credential = await signInWithPopup(auth, provider);
+  let credential;
+  try {
+    credential = await signInWithPopup(auth, provider);
+  } catch (error) {
+    if (error?.code === 'auth/unauthorized-domain') {
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'unknown';
+      const diagnostic = new Error(
+        'Firebase رفض نطاق الموقع الحالي: ' + host +
+        '. authDomain=' + firebaseConfig.authDomain +
+        ' · projectId=' + firebaseConfig.projectId +
+        '. إذا كان النطاق مضافًا بالفعل، فيجب فحص قيود مفتاح Web API في Google Cloud والتأكد من السماح بـ Firebase Authentication API.'
+      );
+      diagnostic.code = error.code;
+      diagnostic.cause = error;
+      throw diagnostic;
+    }
+    throw error;
+  }
   const profileRef = doc(db, 'users', credential.user.uid);
   const profile = await getDoc(profileRef);
   if (!profile.exists()) {

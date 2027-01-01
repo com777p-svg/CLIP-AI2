@@ -12,10 +12,11 @@ import { buildFrameFilter } from './frame-filter.js';
 import { buildSrt } from './subtitle-export.js';
 import { getPlatformExportPreset } from './platform-presets.js';
 import { getVideoUrlImportGuidance } from './video-url-policy.js';
+import { resolvePlatformPlayer, createPlatformPlayerFrame } from './platform-player.js';
 
 
 const $ = (id) => document.getElementById(id);
-const state = { clips: [], selected: null, ffmpeg: null, exporting: false, projectName: 'مشروعي الجديد', pendingProject: null, musicFile: null, musicUrl: null, ffmpegLogs: [], transcriptSuggestions: [], transcriptSegments: [], transcriptSourceClipId: null, sceneScanResult: [], sceneScanSourceClipId: null };
+const state = { clips: [], selected: null, ffmpeg: null, exporting: false, projectName: 'مشروعي الجديد', pendingProject: null, musicFile: null, musicUrl: null, ffmpegLogs: [], transcriptSuggestions: [], transcriptSegments: [], transcriptSourceClipId: null, sceneScanResult: [], sceneScanSourceClipId: null, platformPlayer: null, platformFrame: null };
 const input = $('fileInput'), video = $('videoPreview'), empty = $('emptyState');
 const SERVICE_CONSENT_KEY = 'clipai-service-consent-v1';
 const SERVICE_CONSENT_VERSION = '2026-12-24-training-required-v2';
@@ -104,26 +105,47 @@ window.addEventListener('clipai:apply-learned-style', event => {
 const pointsBalance = $('pointsBalance'); if (pointsBalance) pointsBalance.textContent = '0 كوينز زرقاء';
 const creatorCoinBalance = $('creatorCoinBalance'); if (creatorCoinBalance) creatorCoinBalance.textContent = String(getCoinBalance());
 const urlInput = $('videoUrlInput'), inspectUrlBtn = $('inspectUrlBtn'), urlImportStatus = $('urlImportStatus');
+function clearPlatformPlayer(){
+ if(state.platformFrame?.parentNode)state.platformFrame.remove();
+ state.platformFrame=null;
+ state.platformPlayer=null;
+}
+function showPlatformPlayer(player){
+ clearPlatformPlayer();
+ const frame=createPlatformPlayerFrame(player);
+ state.platformPlayer=player;
+ state.platformFrame=frame;
+ video.pause();
+ video.hidden=true;
+ empty.hidden=true;
+ $('previewStage').append(frame);
+ $('playBtn').disabled=true;
+ $('stopBtn').disabled=true;
+ $('timeReadout').textContent='مشاهدة عبر '+player.platform;
+ urlImportStatus.textContent='تم فتح مشغّل '+player.platform+' داخل المتصفح. يمكنك مشاهدة الفيديو هنا. لقصّه وتصديره داخل CLIP AI نحتاج ملف الفيديو نفسه أو تكامل استيراد رسمي يسمح بالوصول إلى بياناته؛ المشغّل وحده لا يتيح قراءة الفيديو للمحرر.';
+}
 async function inspectVideoUrl(){
  if (!ensureServiceConsent()) return;
  const raw=(urlInput.value||'').trim();
- if(!raw){urlImportStatus.textContent='ألصق رابطًا أولاً.';return}
+ if(!raw){urlImportStatus.textContent='ألصق رابط فيديو أولاً.';return}
  const guidance=getVideoUrlImportGuidance(raw);
- if(!guidance.valid||!guidance.directMedia){
-  urlImportStatus.textContent=guidance.message;
+ if(!guidance.valid){urlImportStatus.textContent=guidance.message;return}
+ if(guidance.directMedia){
+  inspectUrlBtn.disabled=true;
+  urlImportStatus.textContent='جارٍ جلب ملف الفيديو مباشرة إلى ذاكرة المتصفح...';
+  try{
+   clearPlatformPlayer();
+   const file=await fetchDirectMediaFile(raw);
+   addFiles([file]);
+   urlImportStatus.textContent='تم استيراد ملف الفيديو إلى الخط الزمني بنجاح. بقي الملف داخل جهازك.';
+  }catch(error){
+   urlImportStatus.textContent=error.message||'تعذر جلب الملف. تأكد أن مصدر الفيديو يسمح بالوصول من المتصفح (CORS).';
+  }finally{inspectUrlBtn.disabled=false}
   return;
  }
- inspectUrlBtn.disabled=true;
- urlImportStatus.textContent='جارٍ جلب ملف الفيديو مباشرة إلى ذاكرة المتصفح...';
- try{
-  const file=await fetchDirectMediaFile(raw);
-  addFiles([file]);
-  urlImportStatus.textContent='تم استيراد ملف الفيديو إلى الخط الزمني بنجاح. بقي الملف داخل جهازك.';
- }catch(error){
-  urlImportStatus.textContent=error.message||'تعذر جلب الملف. تأكد أن مصدر الفيديو يسمح بالوصول من المتصفح (CORS).';
- }finally{
-  inspectUrlBtn.disabled=false;
- }
+ const player=resolvePlatformPlayer(raw);
+ if(player){showPlatformPlayer(player);return}
+ urlImportStatus.textContent=guidance.message+' المشاهدة المضمنة متاحة حاليًا لروابط YouTube وVimeo فقط.';
 }
 inspectUrlBtn.addEventListener('click',inspectVideoUrl);
 urlInput.addEventListener('keydown',event=>{if(event.key==='Enter')inspectVideoUrl()});
@@ -242,7 +264,7 @@ function render(){
  });
  updateButtons();persist();
 }
-function selectClip(id){if(state.sceneScanSourceClipId&&state.sceneScanSourceClipId!==id){state.sceneScanResult=[];state.sceneScanSourceClipId=null;window.dispatchEvent(new CustomEvent('clipai:scene-scan-ready',{detail:{scenes:[],sourceClipId:id}}));}state.selected=id;$('scanScenesBtn').disabled=!selected()?.file;const c=selected();if(!c)return;video.src=c.url;video.hidden=false;empty.hidden=true;video.currentTime=Math.min(c.start,Math.max(0,c.end-.05));$('seekSlider').max=String(c.duration||0);$('seekSlider').value=String(c.start);video.onloadedmetadata=()=>{video.currentTime=Math.min(c.start,Math.max(0,c.end-.05));$('seekSlider').max=String(c.duration||0);$('seekSlider').value=String(c.start);$('timeReadout').textContent=fmt(video.currentTime)+' / '+fmt(c.duration)};render()}
+function selectClip(id){clearPlatformPlayer();if(state.sceneScanSourceClipId&&state.sceneScanSourceClipId!==id){state.sceneScanResult=[];state.sceneScanSourceClipId=null;window.dispatchEvent(new CustomEvent('clipai:scene-scan-ready',{detail:{scenes:[],sourceClipId:id}}));}state.selected=id;$('scanScenesBtn').disabled=!selected()?.file;const c=selected();if(!c)return;video.src=c.url;video.hidden=false;empty.hidden=true;video.currentTime=Math.min(c.start,Math.max(0,c.end-.05));$('seekSlider').max=String(c.duration||0);$('seekSlider').value=String(c.start);video.onloadedmetadata=()=>{video.currentTime=Math.min(c.start,Math.max(0,c.end-.05));$('seekSlider').max=String(c.duration||0);$('seekSlider').value=String(c.start);$('timeReadout').textContent=fmt(video.currentTime)+' / '+fmt(c.duration)};render()}
 function removeClip(id){const i=state.clips.findIndex(c=>c.id===id);if(i<0)return;URL.revokeObjectURL(state.clips[i].url);state.clips.splice(i,1);state.selected=state.clips[Math.max(0,i-1)]?.id||null;if(state.selected)selectClip(state.selected);else render();toast('تم حذف المقطع')}
 function moveClip(index,delta){const next=index+delta;if(next<0||next>=state.clips.length)return;[state.clips[index],state.clips[next]]=[state.clips[next],state.clips[index]];render()}
 

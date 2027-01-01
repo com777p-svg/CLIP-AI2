@@ -51,6 +51,30 @@ test("social platform page URLs are explained locally without calling the inacti
   expect(inactiveEndpointCalled).toBe(false);
 });
 
+test("YouTube links open an official in-browser player preview", async ({ page }) => {
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.locator("#videoUrlInput").fill("https://www.youtube.com/watch?v=AbCdEf12345");
+  await page.locator("#inspectUrlBtn").click();
+
+  const frame = page.locator("#previewStage iframe.platform-preview-frame");
+  await expect(frame).toBeVisible();
+  await expect(frame).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/AbCdEf12345");
+  await expect(page.locator("#urlImportStatus")).toContainText("يمكنك مشاهدة الفيديو هنا");
+  await expect(page.locator("#urlImportStatus")).toContainText("لقصّه وتصديره");
+  expect(pageErrors).toEqual([]);
+});
+
+test("Vimeo links open the official Vimeo player in the preview", async ({ page }) => {
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.locator("#videoUrlInput").fill("https://vimeo.com/123456789");
+  await page.locator("#inspectUrlBtn").click();
+  await expect(page.locator("#previewStage iframe.platform-preview-frame")).toHaveAttribute(
+    "src", "https://player.vimeo.com/video/123456789"
+  );
+});
+
 test("platform preset updates the export aspect ratio", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
   await page.locator("#platformPresetSelect").selectOption("vertical-short");

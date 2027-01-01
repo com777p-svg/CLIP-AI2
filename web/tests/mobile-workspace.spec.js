@@ -47,7 +47,8 @@ test("social platform page URLs are explained locally without calling the inacti
   await page.locator("#inspectUrlBtn").click();
 
   await expect(page.locator("#urlImportStatus")).toContainText("YouTube");
-  await expect(page.locator("#urlImportStatus")).toContainText("ليس رابط ملف فيديو مباشرًا");
+  await expect(page.locator("#urlImportStatus")).toContainText("يمكنك مشاهدة الفيديو هنا");
+  await expect(page.locator("#previewStage iframe.platform-preview-frame")).toBeVisible();
   expect(inactiveEndpointCalled).toBe(false);
 });
 

@@ -14,6 +14,7 @@ export {
   controlGetCollectiveEditorialGuidance,
   controlWithdrawCollectiveEditorialParticipation,
   controlSubmitTrainingVideo,
+  controlStoreEditorVideo,
   controlWithdrawTrainingVideo,
   controlPublishVideoViaUploadPost,
   controlGetUploadPostPublishStatus

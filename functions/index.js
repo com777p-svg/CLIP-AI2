@@ -257,6 +257,90 @@ export const withdrawCollectiveEditorialParticipation = onRequest({
 });
 
 
+// General private video intake for the editor (separate from the optional training inbox).
+const MAX_EDITOR_VIDEO_BYTES = 500 * 1024 * 1024;
+const EDITOR_VIDEO_TYPES = new Set(["video/mp4", "video/webm", "video/quicktime", "video/x-matroska", "video/ogg", "video/3gpp"]);
+async function consumeEditorVideoQuota(uid, bytes) {
+  const ref = db.collection("_clipAiEditorVideoUsage").doc(uid);
+  const day = new Date().toISOString().slice(0, 10);
+  await db.runTransaction(async transaction => {
+    const snapshot = await transaction.get(ref);
+    const current = snapshot.exists ? snapshot.data() : {};
+    const count = current.day === day ? Number(current.count) || 0 : 0;
+    const totalBytes = current.day === day ? Number(current.bytes) || 0 : 0;
+    if (count >= 3 || totalBytes + bytes > 1024 * 1024 * 1024) {
+      throw new Error("وصلت إلى حد التخزين اليومي: 3 فيديوهات أو 1 جيجابايت.");
+    }
+    transaction.set(ref, { day, count: count + 1, bytes: totalBytes + bytes, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  });
+}
+export const createEditorVideoUpload = onRequest({
+  region: "us-central1", timeoutSeconds: 30, memory: "256MiB", cors: true
+}, async (req, res) => {
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  if (req.method !== "POST") return json(res, 405, { ok: false, error: "Method not allowed." });
+  let user;
+  try { user = await verifyRequestUser(req); }
+  catch { return json(res, 401, { ok: false, error: "سجّل الدخول لحفظ الفيديو في مكتبتك السحابية." }); }
+  const sizeBytes = Number(req.body?.sizeBytes);
+  const contentType = String(req.body?.contentType || "").toLowerCase();
+  const fileName = String(req.body?.fileName || "video").replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0, 120);
+  if (!Number.isSafeInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > MAX_EDITOR_VIDEO_BYTES || !EDITOR_VIDEO_TYPES.has(contentType)) {
+    return json(res, 400, { ok: false, error: "صيغة الفيديو غير مدعومة أو تجاوز الحجم 500 ميجابايت." });
+  }
+  try {
+    await consumeEditorVideoQuota(user.uid, sizeBytes);
+    const bucket = getStorage().bucket();
+    if (!bucket.name) throw new Error("Firebase Storage غير مهيأ لهذا المشروع.");
+    const ref = db.collection("_clipAiEditorVideoAssets").doc();
+    const extension = ({ "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov", "video/x-matroska": "mkv", "video/ogg": "ogv", "video/3gpp": "3gp" })[contentType];
+    const objectPath = "editor-videos/" + user.uid + "/" + ref.id + "/source." + extension;
+    const [uploadUrl] = await bucket.file(objectPath).getSignedUrl({
+      version: "v4", action: "write", expires: Date.now() + 15 * 60 * 1000, contentType
+    });
+    await ref.set({
+      uid: user.uid, objectPath, fileName, contentType, expectedSizeBytes: sizeBytes,
+      status: "awaiting-upload", createdAt: FieldValue.serverTimestamp()
+    });
+    return json(res, 200, { ok: true, assetId: ref.id, uploadUrl, expiresInSeconds: 900 });
+  } catch (error) {
+    return json(res, 500, { ok: false, error: String(error.message || "تعذر تجهيز تخزين الفيديو.") });
+  }
+});
+export const confirmEditorVideoUpload = onRequest({
+  region: "us-central1", timeoutSeconds: 30, memory: "256MiB", cors: true
+}, async (req, res) => {
+  if (req.method === "OPTIONS") return res.status(204).send("");
+  if (req.method !== "POST") return json(res, 405, { ok: false, error: "Method not allowed." });
+  let user;
+  try { user = await verifyRequestUser(req); }
+  catch { return json(res, 401, { ok: false, error: "سجّل الدخول أولاً." }); }
+  const assetId = String(req.body?.assetId || "").trim();
+  if (!/^[A-Za-z0-9_-]{10,150}$/.test(assetId)) return json(res, 400, { ok: false, error: "معرّف الفيديو غير صالح." });
+  try {
+    const ref = db.collection("_clipAiEditorVideoAssets").doc(assetId);
+    const snapshot = await ref.get();
+    if (!snapshot.exists || snapshot.data().uid !== user.uid) return json(res, 404, { ok: false, error: "لم نعثر على الفيديو." });
+    const record = snapshot.data();
+    if (record.status === "stored") return json(res, 200, { ok: true, assetId, status: "stored", storagePath: record.objectPath });
+    if (record.status !== "awaiting-upload") return json(res, 409, { ok: false, error: "حالة الرفع غير صالحة." });
+    const file = getStorage().bucket().file(record.objectPath);
+    const [exists] = await file.exists();
+    if (!exists) return json(res, 409, { ok: false, error: "لم يصل ملف الفيديو إلى التخزين بعد." });
+    const [metadata] = await file.getMetadata();
+    const actualSize = Number(metadata.size) || 0;
+    if (actualSize !== Number(record.expectedSizeBytes) || actualSize < 1 || actualSize > MAX_EDITOR_VIDEO_BYTES || metadata.contentType !== record.contentType) {
+      await file.delete({ ignoreNotFound: true }).catch(() => {});
+      await ref.delete();
+      return json(res, 400, { ok: false, error: "الملف المرفوع لا يطابق بيانات الطلب؛ حُذف من التخزين." });
+    }
+    await ref.update({ status: "stored", actualSizeBytes: actualSize, storedAt: FieldValue.serverTimestamp() });
+    return json(res, 200, { ok: true, assetId, status: "stored", storagePath: record.objectPath, sizeBytes: actualSize });
+  } catch (error) {
+    return json(res, 500, { ok: false, error: String(error.message || "تعذر تأكيد تخزين الفيديو.") });
+  }
+});
+
 // Raw-video training intake is isolated from normal editing and AI-provider requests.
 // Uploaded files remain private and pending human review; this endpoint does not train model weights.
 export const createTrainingVideoUpload = onRequest({

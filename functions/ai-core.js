@@ -190,9 +190,9 @@ async function callProvider(provider, prompt, env, fetchImpl, frames = []) {
   } else {
     model = clean(env.GEMINI_MODEL) || "gemini-2.5-flash";
     const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) +
-      ":generateContent?key=" + encodeURIComponent(env.GEMINI_API_KEY);
+      ":generateContent";
     payload = await requestJson(url, {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
       body: JSON.stringify({
         generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
         contents: [{ role: "user", parts: [{ text: prompt }, ...frames.map(frame => ({ inline_data: { mime_type: frame.mimeType, data: frame.data } }))] }]

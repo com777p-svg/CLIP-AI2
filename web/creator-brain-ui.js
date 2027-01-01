@@ -269,7 +269,19 @@ byId('buildBrainPackage')?.addEventListener('click', () => {
   try { buildPackage(); } catch (error) { setStatus('brainStatus', error.message, true); }
 });
 byId('downloadBrainPackage')?.addEventListener('click', downloadPackage);
-byId('createAiClipsBtn')?.addEventListener('click', () => {
+async function requireAccountForVideoCreation() {
+  try {
+    const me = await controlGetMe();
+    if (me?.user) return true;
+  } catch {}
+  setStatus('brainStatus', 'إنشاء المقاطع والتصدير يتطلبان تسجيل الدخول أولاً. افتح قسم الحساب لتسجيل الدخول أو إنشاء حساب.', true);
+  const settingsTab = document.querySelector('[data-tab="settings"]');
+  if (settingsTab) settingsTab.click();
+  setTimeout(() => byId('accountPanel')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+  return false;
+}
+byId('createAiClipsBtn')?.addEventListener('click', async () => {
+  if (!(await requireAccountForVideoCreation())) return;
   const moments = [...document.querySelectorAll('[data-moment-index]:checked')]
     .map(input => brainState.review?.moments[Number(input.dataset.momentIndex)])
     .filter(moment => moment && Number.isFinite(Number(moment.start)) && Number.isFinite(Number(moment.end)) && Number(moment.end) > Number(moment.start))
@@ -299,6 +311,19 @@ async function refreshAccount() {
     setStatus('accountServerStatus', health.configured ? 'Firebase Auth وFirestore جاهزان بعد إعداد المشروع.' : 'Firebase غير مربوط بعد. أضف إعدادات VITE_FIREBASE_* ثم أعد البناء.');
   } catch (error) { setStatus('accountServerStatus', error.message, true); }
 }
+// Require an authenticated account before any MP4 export starts.
+let exportGateReplay = false;
+document.addEventListener('click', async event => {
+  const button = event.target.closest?.('#exportBtn');
+  if (!button || exportGateReplay) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (!(await requireAccountForVideoCreation())) return;
+  exportGateReplay = true;
+  button.click();
+  exportGateReplay = false;
+}, true);
+
 byId('accountForm')?.addEventListener('submit', async event => {
   event.preventDefault();
   const email = byId('accountEmail').value.trim();
@@ -387,4 +412,50 @@ byId('brainAiAnalyzeBtn')?.addEventListener('click', async event => {
     button.disabled = false;
     button.textContent = 'تحليل ذكي عبر مزوّد AI';
   }
+});
+
+
+// First-run creator assistant: collect optional AI sharing choices before the workspace.
+const FIRST_RUN_KEY = 'clipai-first-run-assistant-v1';
+function syncConsentControls(visual, learning) {
+  if (byId('brainVisualConsent')) byId('brainVisualConsent').checked = visual;
+  if (byId('brainLearningConsent')) byId('brainLearningConsent').checked = learning;
+  if (byId('settingsVisualConsent')) byId('settingsVisualConsent').checked = visual;
+  if (byId('settingsLearningConsent')) byId('settingsLearningConsent').checked = learning;
+}
+try {
+  const saved = JSON.parse(localStorage.getItem(FIRST_RUN_KEY) || 'null');
+  const assistant = byId('firstRunAssistant');
+  if (assistant) assistant.hidden = saved?.completed === true;
+  if (saved?.completed) syncConsentControls(saved.visual === true, saved.learning === true);
+} catch {
+  if (byId('firstRunAssistant')) byId('firstRunAssistant').hidden = false;
+}
+byId('firstRunContinue')?.addEventListener('click', () => {
+  const visual = byId('firstRunVisualConsent')?.checked === true;
+  const learning = byId('firstRunLearningConsent')?.checked === true;
+  const record = { completed: true, visual, learning, completedAt: new Date().toISOString() };
+  try { localStorage.setItem(FIRST_RUN_KEY, JSON.stringify(record)); }
+  catch { setStatus('brainStatus', 'تعذر حفظ تفضيلاتك على هذا الجهاز. تحقق من مساحة تخزين المتصفح.', true); return; }
+  syncConsentControls(visual, learning);
+  byId('firstRunAssistant').hidden = true;
+  byId('settingsPanel')?.removeAttribute('hidden');
+  document.querySelectorAll('[data-tab]').forEach(item => item.classList.toggle('active', item.dataset.tab === 'settings'));
+  byId('settingsPanel')?.scrollIntoView({ behavior: 'smooth' });
+});
+byId('settingsVisualConsent')?.addEventListener('change', event => {
+  const visual = event.target.checked;
+  if (byId('brainVisualConsent')) byId('brainVisualConsent').checked = visual;
+  try {
+    const current = JSON.parse(localStorage.getItem(FIRST_RUN_KEY) || '{}');
+    localStorage.setItem(FIRST_RUN_KEY, JSON.stringify({ ...current, completed: true, visual }));
+  } catch {}
+});
+byId('settingsLearningConsent')?.addEventListener('change', event => {
+  const learning = event.target.checked;
+  if (byId('brainLearningConsent')) byId('brainLearningConsent').checked = learning;
+  try {
+    const current = JSON.parse(localStorage.getItem(FIRST_RUN_KEY) || '{}');
+    localStorage.setItem(FIRST_RUN_KEY, JSON.stringify({ ...current, completed: true, learning }));
+  } catch {}
 });

@@ -1,25 +1,40 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { configuredProviders, parseProviderOrder, buildAnalysisPrompt, normalizeAnalysis } from "./netlify/functions/ai-provider-api.mjs";
+import { handler } from "./netlify/functions/ai-provider-api.mjs";
 
-test("provider discovery exposes only providers with server keys", () => {
-  assert.deepEqual(configuredProviders({ OPENAI_API_KEY: "x", GEMINI_API_KEY: "", ANTHROPIC_API_KEY: "y" }), ["openai", "anthropic"]);
+test("health endpoint reports Gemini gateway without exposing secrets", async () => {
+  const result = await handler({ httpMethod: "GET", headers: {} });
+  assert.equal(result.statusCode, 200);
+  const body = JSON.parse(result.body);
+  assert.equal(body.ok, true);
+  assert.equal(body.provider, "Gemini");
+  assert.equal(body.authenticationRequired, true);
+  assert.equal(body.mediaUpload, false);
+  assert.equal(JSON.stringify(body).includes("API_KEY"), false);
 });
-test("provider order filters unknown, unavailable and duplicate providers", () => {
-  assert.deepEqual(parseProviderOrder("gemini,openai,gemini,unknown", ["openai", "gemini"]), ["gemini", "openai"]);
+
+test("gateway rejects unsupported methods", async () => {
+  const result = await handler({ httpMethod: "PUT", headers: {} });
+  assert.equal(result.statusCode, 405);
 });
-test("prompt clearly limits model to transcript and sparse scene markers", () => {
-  const prompt = buildAnalysisPrompt({ segments: [{ start: 0, end: 2, text: "hello" }], scenes: [] });
-  assert.match(prompt, /Do not claim to have watched the video/);
-  assert.match(prompt, /Do not invent actions/);
+
+test("gateway rejects malformed JSON before attempting authentication", async () => {
+  const result = await handler({ httpMethod: "POST", body: "{", headers: {} });
+  assert.equal(result.statusCode, 400);
+  assert.equal(JSON.parse(result.body).ok, false);
 });
-test("analysis output is bounded to transcript timestamps and normalized", () => {
-  const segments = [{ start: 0, end: 10, text: "sample" }];
-  const result = normalizeAnalysis({ moments: [
-    { start: 2, end: 6, hook: "hook", summary: "summary", confidence: 1.4 },
-    { start: -2, end: 4, hook: "invalid" }
-  ] }, segments);
-  assert.equal(result.moments.length, 1);
-  assert.equal(result.moments[0].confidence, 1);
-  assert.equal(result.moments[0].source, "provider-analysis");
+
+test("gateway requires a Firebase bearer token", async () => {
+  const result = await handler({
+    httpMethod: "POST",
+    body: JSON.stringify({ segments: [{ start: 0, end: 2, text: "test" }] }),
+    headers: {}
+  });
+  assert.equal(result.statusCode, 401);
+  assert.match(JSON.parse(result.body).error, /سجّل الدخول/);
+});
+
+test("gateway handles preflight without invoking analysis", async () => {
+  const result = await handler({ httpMethod: "OPTIONS", headers: {} });
+  assert.equal(result.statusCode, 204);
 });

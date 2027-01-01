@@ -3,20 +3,23 @@ import { detectLocalComputeCapabilities, classifyLocalCompute } from './local-co
 import { scanLocalVideoScenes } from './local-scene-scan.js';
 import { transcribeLocalVideo } from './local-transcription.js';
 import { partitionMediaFiles } from './media-import.js';
-import { isDirectMediaUrl, fetchDirectMediaFile } from './direct-media-import.js';
+import { fetchDirectMediaFile } from './direct-media-import.js';
 import { suggestTranscriptMoments } from './transcript-moment-scan.js';
 import { buildDraftClipRanges } from './draft-clip-selection.js';
 import { getFreeExportPlan, FREE_EXPORT_MAX_SECONDS, getCoinBalance } from './export-entitlements.js';
 import { buildWatermarkOverlayFilter } from './watermark-render.js';
 import { buildFrameFilter } from './frame-filter.js';
 import { buildSrt } from './subtitle-export.js';
+import { getPlatformExportPreset } from './platform-presets.js';
+import { getVideoUrlImportGuidance } from './video-url-policy.js';
+import { resolvePlatformPlayer, createPlatformPlayerFrame } from './platform-player.js';
 
 
 const $ = (id) => document.getElementById(id);
-const state = { clips: [], selected: null, ffmpeg: null, exporting: false, projectName: 'مشروعي الجديد', pendingProject: null, musicFile: null, musicUrl: null, ffmpegLogs: [], transcriptSuggestions: [], transcriptSegments: [], transcriptSourceClipId: null, sceneScanResult: [], sceneScanSourceClipId: null };
+const state = { clips: [], selected: null, ffmpeg: null, exporting: false, projectName: 'مشروعي الجديد', pendingProject: null, musicFile: null, musicUrl: null, ffmpegLogs: [], transcriptSuggestions: [], transcriptSegments: [], transcriptSourceClipId: null, sceneScanResult: [], sceneScanSourceClipId: null, platformPlayer: null, platformFrame: null };
 const input = $('fileInput'), video = $('videoPreview'), empty = $('emptyState');
 const SERVICE_CONSENT_KEY = 'clipai-service-consent-v1';
-const SERVICE_CONSENT_VERSION = '2026-12-09-v1';
+const SERVICE_CONSENT_VERSION = '2026-12-24-training-required-v2';
 let pendingImportPicker = false;
 function hasServiceConsent() {
  try {
@@ -26,7 +29,7 @@ function hasServiceConsent() {
 }
 function showServiceConsent() {
  const gate = $('serviceConsentGate');
- if (!gate) { toast('يجب الموافقة على شروط معالجة الفيديو قبل استخدام هذه الميزة.'); return; }
+ if (!gate) { toast('تعذر عرض شروط الخصوصية؛ لا يمكن فتح الموقع قبل الموافقة.'); return; }
  gate.hidden = false;
  document.documentElement.classList.add('service-consent-open');
 }
@@ -52,19 +55,27 @@ serviceConsentConfirm?.addEventListener('click', () => {
  }
  $('serviceConsentGate').hidden = true;
  document.documentElement.classList.remove('service-consent-open');
- toast('تم تسجيل موافقتك. يمكنك الآن استيراد الفيديو.');
+ toast('تم تسجيل موافقتك على شروط CLIP AI.');
  if (pendingImportPicker) { pendingImportPicker = false; input.click(); }
 });
 $('serviceTermsDecline')?.addEventListener('click', () => {
  pendingImportPicker = false;
- $('serviceConsentGate').hidden = true;
- document.documentElement.classList.remove('service-consent-open');
- toast('لم تتم الموافقة؛ لن تتمكن من استيراد فيديو أو إنشاء مقطع.');
+ const intro = $('serviceConsentIntro');
+ if (intro) intro.textContent = 'لم تتم الموافقة. سيبقى الموقع مقفلاً، ولن تُحمّل مساحة العمل أو أدوات المونتاج. يمكنك مراجعة الشروط ثم اتخاذ قرارك.';
+ toast('لم تتم الموافقة؛ يظل CLIP AI مقفلاً.');
 });
 function requestVideoImport() {
  if (!ensureServiceConsent()) { pendingImportPicker = true; return; }
  input.click();
 }
+
+// The privacy agreement is a site-wide access gate, not merely an import prompt.
+if (hasServiceConsent()) {
+ $('serviceConsentGate').hidden = true;
+} else {
+ showServiceConsent();
+}
+
 
 window.addEventListener('clipai:toast', event => toast(event.detail?.message || ''));
 window.addEventListener('clipai:request-training-upload', () => {
@@ -94,42 +105,47 @@ window.addEventListener('clipai:apply-learned-style', event => {
 const pointsBalance = $('pointsBalance'); if (pointsBalance) pointsBalance.textContent = '0 كوينز زرقاء';
 const creatorCoinBalance = $('creatorCoinBalance'); if (creatorCoinBalance) creatorCoinBalance.textContent = String(getCoinBalance());
 const urlInput = $('videoUrlInput'), inspectUrlBtn = $('inspectUrlBtn'), urlImportStatus = $('urlImportStatus');
+function clearPlatformPlayer(){
+ if(state.platformFrame?.parentNode)state.platformFrame.remove();
+ state.platformFrame=null;
+ state.platformPlayer=null;
+}
+function showPlatformPlayer(player){
+ clearPlatformPlayer();
+ const frame=createPlatformPlayerFrame(player);
+ state.platformPlayer=player;
+ state.platformFrame=frame;
+ video.pause();
+ video.hidden=true;
+ empty.hidden=true;
+ $('previewStage').append(frame);
+ $('playBtn').disabled=true;
+ $('stopBtn').disabled=true;
+ $('timeReadout').textContent='مشاهدة عبر '+player.platform;
+ urlImportStatus.textContent='تم فتح مشغّل '+player.platform+' داخل المتصفح. يمكنك مشاهدة الفيديو هنا. لقصّه وتصديره داخل CLIP AI نحتاج ملف الفيديو نفسه أو تكامل استيراد رسمي يسمح بالوصول إلى بياناته؛ المشغّل وحده لا يتيح قراءة الفيديو للمحرر.';
+}
 async function inspectVideoUrl(){
  if (!ensureServiceConsent()) return;
  const raw=(urlInput.value||'').trim();
- if(!raw){urlImportStatus.textContent='ألصق رابطًا أولاً.';return}
- inspectUrlBtn.disabled=true;urlImportStatus.textContent='جارٍ فحص الرابط...';
- try{
-  if (isDirectMediaUrl(raw)) {
-   urlImportStatus.textContent='تم التعرف على رابط ملف فيديو مباشر. جارٍ جلبه من المصدر...';
+ if(!raw){urlImportStatus.textContent='ألصق رابط فيديو أولاً.';return}
+ const guidance=getVideoUrlImportGuidance(raw);
+ if(!guidance.valid){urlImportStatus.textContent=guidance.message;return}
+ if(guidance.directMedia){
+  inspectUrlBtn.disabled=true;
+  urlImportStatus.textContent='جارٍ جلب ملف الفيديو مباشرة إلى ذاكرة المتصفح...';
+  try{
+   clearPlatformPlayer();
    const file=await fetchDirectMediaFile(raw);
    addFiles([file]);
-   urlImportStatus.textContent='تم استيراد ملف الفيديو إلى الخط الزمني بنجاح. يمكنك الآن معاينته وتحريره.';
-   return;
-  }
-  let data;
-  try {
-   const response=await fetch('/.netlify/functions/inspect-video-url',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:raw})});
-   data=await response.json().catch(()=>({}));
-   if(!response.ok||!data.ok)throw new Error(data.error||'تعذر التحقق من الرابط');
-   urlImportStatus.textContent=data.message;
+   urlImportStatus.textContent='تم استيراد ملف الفيديو إلى الخط الزمني بنجاح. بقي الملف داخل جهازك.';
   }catch(error){
-   if(error instanceof TypeError){
-    let parsed;
-    try{parsed=new URL(raw)}catch{throw new Error('صيغة الرابط غير صحيحة.')}
-    const host=parsed.hostname.toLowerCase().replace(/\.$/,'');
-    const octets=host.split('.').map(Number);
-    const ipv4=/^\d{1,3}(\.\d{1,3}){3}$/.test(host);
-    const privateIp=ipv4&&(octets.some(n=>n>255)||octets[0]===0||octets[0]===10||octets[0]===127||octets[0]>=224||(octets[0]===169&&octets[1]===254)||(octets[0]===172&&octets[1]>=16&&octets[1]<=31)||(octets[0]===192&&octets[1]===168));
-    if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.port||!host.includes('.')||host==='localhost'||host.endsWith('.localhost')||host.endsWith('.local')||host.endsWith('.internal')||privateIp||host.includes(':'))throw new Error('نقبل روابط HTTPS العامة فقط.');
-    urlImportStatus.textContent='تم قبول صيغة الرابط مبدئيًا ('+parsed.hostname+'). خدمة فحص المنصات غير متاحة في هذا النشر، ولم يتم تنزيل الفيديو. جرّب رابط ملف فيديو مباشرًا أو استخدم نشر Netlify بعد تفعيل خدمة الفحص.';
-    return;
-   }
-   throw error;
-  }
- }catch(error){
-  urlImportStatus.textContent=error.message||'تعذر الاتصال بخدمة فحص الروابط. أعد المحاولة بعد نشر تحديث الموقع.';
- }finally{inspectUrlBtn.disabled=false}
+   urlImportStatus.textContent=error.message||'تعذر جلب الملف. تأكد أن مصدر الفيديو يسمح بالوصول من المتصفح (CORS).';
+  }finally{inspectUrlBtn.disabled=false}
+  return;
+ }
+ const player=resolvePlatformPlayer(raw);
+ if(player){showPlatformPlayer(player);return}
+ urlImportStatus.textContent=guidance.message+' المشاهدة المضمنة متاحة حاليًا لروابط YouTube وVimeo فقط.';
 }
 inspectUrlBtn.addEventListener('click',inspectVideoUrl);
 urlInput.addEventListener('keydown',event=>{if(event.key==='Enter')inspectVideoUrl()});
@@ -228,15 +244,36 @@ function toast(message){$('toast').textContent=message;$('toast').classList.add(
 function fmt(seconds){if(!Number.isFinite(seconds))return '00:00';const n=Math.max(0,Math.floor(seconds));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
 function uid(){return crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()}
 function selected(){return state.clips.find(c=>c.id===state.selected)}
-function updateButtons(){const has=state.clips.length>0,sel=!!selected();$('scanScenesBtn').disabled=!selected()?.file;$('transcribeBtn').disabled=!selected()?.file;$('removeAudioBtn').disabled=!state.musicFile;$('exportBtn').disabled=!has||state.exporting;$('splitBtn').disabled=!sel;$('deleteBtn').disabled=!sel;$('moveLeftBtn').disabled=!sel||state.clips.findIndex(c=>c.id===state.selected)===0;$('moveRightBtn').disabled=!sel||state.clips.findIndex(c=>c.id===state.selected)===state.clips.length-1;$('playBtn').disabled=!sel;$('stopBtn').disabled=!sel;$('clipCount').textContent=state.clips.length?state.clips.length+' مقطع':'لا توجد مقاطع';$('totalDuration').textContent=fmt(state.clips.reduce((a,c)=>a+c.end-c.start,0))}
+function updateButtons(){const has=state.clips.length>0,sel=!!selected(),ready=state.clips.every(clip=>Number.isFinite(clip.duration)&&clip.duration>0&&Number.isFinite(clip.end)&&clip.end>clip.start);$('scanScenesBtn').disabled=!selected()?.file;$('transcribeBtn').disabled=!selected()?.file;$('removeAudioBtn').disabled=!state.musicFile;$('exportBtn').disabled=!has||!ready||state.exporting;$('splitBtn').disabled=!sel;$('deleteBtn').disabled=!sel;$('moveLeftBtn').disabled=!sel||state.clips.findIndex(c=>c.id===state.selected)===0;$('moveRightBtn').disabled=!sel||state.clips.findIndex(c=>c.id===state.selected)===state.clips.length-1;$('playBtn').disabled=!sel;$('stopBtn').disabled=!sel;$('clipCount').textContent=state.clips.length?state.clips.length+' مقطع':'لا توجد مقاطع';$('totalDuration').textContent=fmt(state.clips.reduce((a,c)=>a+c.end-c.start,0))}
 function persist(){try{const meta={format:'CLIPAI_PROJECT_V1',name:$('projectName').value,aspect:$('aspectSelect').value,quality:$('qualitySelect').value,framing:$('framingSelect')?.value||'contain',fps:$('fpsSelect').value,musicVolume:Number($('musicVolume').value),brightness:Number($('brightness').value),contrast:Number($('contrast').value),saturation:Number($('saturation').value),clips:state.clips.map(c=>({name:c.name,start:c.start,end:c.end,duration:c.duration}))};localStorage.setItem('clipai-project-meta',JSON.stringify(meta));$('saveState').textContent='حُفظت بيانات المشروع'}catch{$('saveState').textContent='الحفظ المحلي غير متاح'}}
+async function buildClipThumbnails(clip){
+ if(!clip?.url||!Number.isFinite(clip.duration)||clip.duration<=0)return;
+ const probe=document.createElement('video');probe.preload='auto';probe.muted=true;probe.playsInline=true;
+ const canvas=document.createElement('canvas');canvas.width=144;canvas.height=81;
+ const context=canvas.getContext('2d',{alpha:false});if(!context)return;
+ const waitFor=(event)=>new Promise((resolve,reject)=>{const done=()=>{cleanup();resolve()};const fail=()=>{cleanup();reject(new Error('تعذر فك إطار الفيديو'))};const cleanup=()=>{probe.removeEventListener(event,done);probe.removeEventListener('error',fail)};probe.addEventListener(event,done,{once:true});probe.addEventListener('error',fail,{once:true})});
+ try{
+  probe.src=clip.url;await waitFor('loadedmetadata');
+  const duration=Math.min(clip.duration,Number.isFinite(probe.duration)?probe.duration:clip.duration);
+  const frames=[];
+  for(const fraction of [0.08,0.32,0.56,0.8]){
+   const target=Math.max(0,Math.min(duration-0.08,duration*fraction));
+   if(Math.abs(probe.currentTime-target)>0.05){const seeked=waitFor('seeked');probe.currentTime=target;await seeked;}
+   context.drawImage(probe,0,0,canvas.width,canvas.height);
+   frames.push(canvas.toDataURL('image/jpeg',0.62));
+  }
+  clip.thumbnails=frames;
+ }catch(error){clip.thumbnails=[];console.info('Timeline frame preview unavailable:',error?.message||error)}
+ finally{probe.removeAttribute('src');probe.load();}
+ if(state.clips.some(item=>item.id===clip.id))render();
+}
 function render(){
  const list=$('videoTrack');list.innerHTML='';
  if(!state.clips.length){list.innerHTML='<div class="track-placeholder">أضف فيديو ليظهر هنا في الخط الزمني</div>';video.hidden=true;empty.hidden=false;updateButtons();return}
  state.clips.forEach((clip,index)=>{
   const row=document.createElement('div');row.className='clip-row'+(clip.id===state.selected?' selected':'');
   const main=document.createElement('div');main.className='clip-main';
-  const thumb=document.createElement('div');thumb.className='clip-thumb';thumb.textContent='▶';thumb.style.display='grid';thumb.style.placeItems='center';
+  const thumb=document.createElement('div');thumb.className='clip-thumb';thumb.setAttribute('aria-label','معاينة إطارات الفيديو');if(clip.thumbnails?.length){thumb.classList.add('has-frames');clip.thumbnails.forEach(src=>{const image=document.createElement('img');image.src=src;image.alt='';image.loading='lazy';thumb.append(image)});}else{thumb.textContent=clip.duration>0?'جارٍ تجهيز الفريمات…':'بانتظار قراءة الفيديو';}
   const info=document.createElement('div');info.style.minWidth='0';const name=document.createElement('div');name.className='clip-name';name.textContent=clip.name;const sub=document.createElement('div');sub.className='clip-sub';sub.textContent=fmt(clip.start)+' — '+fmt(clip.end)+' · '+fmt(clip.end-clip.start);info.append(name,sub);main.append(thumb,info);main.onclick=()=>selectClip(clip.id);
   const controls=document.createElement('div');controls.className='clip-controls';
   [['معاينة',()=>selectClip(clip.id)],['↑',()=>moveClip(index,-1)],['↓',()=>moveClip(index,1)],['حذف',()=>removeClip(clip.id)]].forEach(([label,fn])=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;controls.append(b)});
@@ -248,7 +285,7 @@ function render(){
  });
  updateButtons();persist();
 }
-function selectClip(id){if(state.sceneScanSourceClipId&&state.sceneScanSourceClipId!==id){state.sceneScanResult=[];state.sceneScanSourceClipId=null;window.dispatchEvent(new CustomEvent('clipai:scene-scan-ready',{detail:{scenes:[],sourceClipId:id}}));}state.selected=id;$('scanScenesBtn').disabled=!selected()?.file;const c=selected();if(!c)return;video.src=c.url;video.hidden=false;empty.hidden=true;video.currentTime=Math.min(c.start,Math.max(0,c.end-.05));$('seekSlider').max=String(c.duration||0);$('seekSlider').value=String(c.start);video.onloadedmetadata=()=>{video.currentTime=Math.min(c.start,Math.max(0,c.end-.05));$('seekSlider').max=String(c.duration||0);$('seekSlider').value=String(c.start);$('timeReadout').textContent=fmt(video.currentTime)+' / '+fmt(c.duration)};render()}
+function selectClip(id){clearPlatformPlayer();if(state.sceneScanSourceClipId&&state.sceneScanSourceClipId!==id){state.sceneScanResult=[];state.sceneScanSourceClipId=null;window.dispatchEvent(new CustomEvent('clipai:scene-scan-ready',{detail:{scenes:[],sourceClipId:id}}));}state.selected=id;$('scanScenesBtn').disabled=!selected()?.file;const c=selected();if(!c)return;video.pause();video.hidden=false;empty.hidden=true;video.onerror=()=>{const code=video.error?.code;const reason=code===video.error?.MEDIA_ERR_SRC_NOT_SUPPORTED?'صيغة الفيديو أو ترميز الصوت/الصورة غير مدعوم في هذا المتصفح. جرّب MP4 بترميز H.264 وAAC.':'تعذر تحميل الفيديو. تحقق من سلامة الملف.';$('timeReadout').textContent='تعذر تشغيل الملف';$('engineStatus').textContent=reason;toast(reason)};video.onloadedmetadata=()=>{const duration=Number.isFinite(video.duration)?video.duration:0;if(duration>0){c.duration=duration;c.end=Math.min(Math.max(c.end||duration,c.start+.1),duration);$('seekSlider').max=String(duration);video.currentTime=Math.min(c.start,Math.max(0,c.end-.05));$('seekSlider').value=String(video.currentTime);$('timeReadout').textContent=fmt(video.currentTime)+' / '+fmt(duration)}else{$('timeReadout').textContent='مدة غير معروفة'}};video.src=c.url;video.load();$('seekSlider').max=String(c.duration||100);$('seekSlider').value=String(c.start||0);$('timeReadout').textContent=c.duration?fmt(c.start)+' / '+fmt(c.duration):'جارٍ قراءة مدة الفيديو…';render()}
 function removeClip(id){const i=state.clips.findIndex(c=>c.id===id);if(i<0)return;URL.revokeObjectURL(state.clips[i].url);state.clips.splice(i,1);state.selected=state.clips[Math.max(0,i-1)]?.id||null;if(state.selected)selectClip(state.selected);else render();toast('تم حذف المقطع')}
 function moveClip(index,delta){const next=index+delta;if(next<0||next>=state.clips.length)return;[state.clips[index],state.clips[next]]=[state.clips[next],state.clips[index]];render()}
 
@@ -282,7 +319,51 @@ window.addEventListener('clipai:create-clips-from-ai', event => {
  }
  window.dispatchEvent(new CustomEvent('clipai:ai-clips-created', { detail: { created: created.length, skipped: moments.length - created.length } }));
 });
-function addFiles(files){if(!ensureServiceConsent())return;const {videos:validFiles,rejectedCount:rejected}=partitionMediaFiles(files);for(const file of validFiles){const url=URL.createObjectURL(file);const clip={id:uid(),file,url,name:file.name,start:0,end:0,duration:0};const probe=document.createElement('video');probe.preload='metadata';probe.src=url;probe.onloadedmetadata=()=>{clip.duration=probe.duration;clip.end=probe.duration;const saved=state.pendingProject?.clips?.find(item=>item.name===clip.name);if(saved){clip.start=Math.max(0,Math.min(Number(saved.start)||0,Math.max(0,clip.duration-.1)));clip.end=Math.max(clip.start+.1,Math.min(Number(saved.end)||clip.duration,clip.duration));}if(!state.selected)state.selected=clip.id;render();if(state.selected===clip.id)selectClip(clip.id)};probe.onerror=()=>{toast('تعذر قراءة '+file.name);state.clips=state.clips.filter(item=>item.id!==clip.id);URL.revokeObjectURL(url);render()};state.clips.push(clip)}const status=$('localImportStatus');if(status)status.textContent=validFiles.length?validFiles.length+' ملف فيديو تمت إضافته إلى مساحة العمل محليًا.'+(rejected?' تم تجاهل '+rejected+' ملف غير فيديو.':''):('لم تتم إضافة فيديو؛ تم تجاهل '+rejected+' ملف غير فيديو.');if(validFiles.length){render();toast('تمت إضافة '+validFiles.length+' فيديو إلى الخط الزمني'+(rejected?'، وتم تجاهل '+rejected+' ملف غير مدعوم':''))}else toast('اختر ملف فيديو مدعومًا فقط')}
+function addFiles(files){
+ if(!ensureServiceConsent())return;
+ const {videos:validFiles,rejectedCount:rejected}=partitionMediaFiles(files);
+ const added=[];
+ for(const file of validFiles){
+  const url=URL.createObjectURL(file);
+  const clip={id:uid(),file,url,name:file.name,start:0,end:0,duration:0};
+  state.clips.push(clip);added.push(clip);
+ }
+ if(added.length){
+  // Select immediately so the preview starts loading while metadata is read.
+  state.selected=added[0].id;
+  render();
+  selectClip(added[0].id);
+  for(const clip of added){
+   const probe=document.createElement('video');
+   probe.preload='metadata';
+   probe.onloadedmetadata=()=>{
+    if(!Number.isFinite(probe.duration)||probe.duration<=0)return;
+    clip.duration=probe.duration;clip.end=probe.duration;
+    buildClipThumbnails(clip);
+    const saved=state.pendingProject?.clips?.find(item=>item.name===clip.name);
+    if(saved){
+     clip.start=Math.max(0,Math.min(Number(saved.start)||0,Math.max(0,clip.duration-.1)));
+     clip.end=Math.max(clip.start+.1,Math.min(Number(saved.end)||clip.duration,clip.duration));
+    }
+    if(state.selected===clip.id)selectClip(clip.id);
+    else render();
+    probe.removeAttribute('src');probe.load();
+   };
+   probe.onerror=()=>{
+    if(!clip.duration)toast('تعذر قراءة بيانات '+clip.name+'؛ تحقق من صيغة الفيديو.');
+    probe.removeAttribute('src');probe.load();
+   };
+   probe.src=clip.url;
+   probe.load();
+  }
+ }
+ // Source videos stay on the user's device; no automatic cloud upload is performed.\n const status=$('localImportStatus');
+ if(status)status.textContent=added.length
+  ?added.length+' فيديو تمت إضافته. تظهر المعاينة الآن داخل المحرر.'+(rejected?' تم تجاهل '+rejected+' ملف غير فيديو.':'')
+  :('لم تتم إضافة فيديو؛ تم تجاهل '+rejected+' ملف غير فيديو.');
+ if(added.length)toast('تم استيراد '+added.length+' فيديو وفتح المعاينة');
+ else toast('اختر ملف فيديو مدعومًا فقط');
+}
 const stage=$('previewStage');['dragenter','dragover'].forEach(type=>stage.addEventListener(type,e=>{e.preventDefault();stage.classList.add('drag-active')}));['dragleave','drop'].forEach(type=>stage.addEventListener(type,e=>{e.preventDefault();stage.classList.remove('drag-active')}));stage.addEventListener('drop',e=>{const files=[...(e.dataTransfer?.files||[])];const {videos}=partitionMediaFiles(files);if(videos.length)addFiles(files);else toast('أسقط ملفات فيديو مدعومة لإضافتها')});
 $('addMediaBtn').onclick=$('addMediaTop').onclick=$('chooseFileBtn').onclick=$('chooseLocalFilesBtn').onclick=requestVideoImport;
 const localDropZone=$('localDropZone');
@@ -293,10 +374,21 @@ $('deleteBtn').onclick=()=>{if(state.selected)removeClip(state.selected)};
 $('moveLeftBtn').onclick=()=>{const i=state.clips.findIndex(c=>c.id===state.selected);moveClip(i,-1)};
 $('moveRightBtn').onclick=()=>{const i=state.clips.findIndex(c=>c.id===state.selected);moveClip(i,1)};
 $('splitBtn').onclick=()=>{const c=selected();if(!c)return;const at=video.currentTime;if(at<=c.start+.1||at>=c.end-.1){toast('ضع مؤشر التشغيل داخل المقطع قبل التقسيم');return}const second={...c,id:uid(),start:at};c.end=at;state.clips.splice(state.clips.indexOf(c)+1,0,second);state.selected=second.id;render();selectClip(second.id);toast('تم تقسيم المقطع عند موضع التشغيل')};
-$('playBtn').onclick=()=>{const c=selected();if(!c)return;video.currentTime=Math.max(c.start,video.currentTime);video.play()};
+$('playBtn').onclick=async()=>{const c=selected();if(!c)return;try{if(video.readyState<2)await new Promise((resolve,reject)=>{const ok=()=>{cleanup();resolve()};const bad=()=>{cleanup();reject(new Error('لم يجهز الفيديو للتشغيل؛ قد يكون ترميزه غير مدعوم.'))};const cleanup=()=>{video.removeEventListener('canplay',ok);video.removeEventListener('error',bad)};video.addEventListener('canplay',ok,{once:true});video.addEventListener('error',bad,{once:true});video.load()});if(video.currentTime<c.start||video.currentTime>=c.end)video.currentTime=c.start;await video.play()}catch(error){toast(error?.message||'تعذر تشغيل الفيديو. تحقق من صيغة MP4 وترميز H.264/AAC.')}};
 $('stopBtn').onclick=()=>video.pause();
 video.ontimeupdate=()=>{const c=selected();if(!c)return;$('timeReadout').textContent=fmt(video.currentTime)+' / '+fmt(c.duration);$('seekSlider').value=String(video.currentTime);if(video.currentTime>=c.end){video.pause();video.currentTime=c.end}};$('seekSlider').oninput=()=>{const c=selected();if(!c)return;video.currentTime=Math.max(c.start,Math.min(Number($('seekSlider').value),c.end));};
-$('aspectSelect').onchange=()=>{$('ratioLabel').textContent=$('aspectSelect').value;persist()};
+const platformPresetSelect=$('platformPresetSelect');
+platformPresetSelect?.addEventListener('change',()=>{
+ const preset=getPlatformExportPreset(platformPresetSelect.value);
+ if(!preset)return;
+ $('aspectSelect').value=preset.aspect;
+ $('qualitySelect').value=preset.quality;
+ $('fpsSelect').value=preset.fps;
+ $('ratioLabel').textContent=preset.aspect;
+ persist();
+ toast('تم تطبيق قالب '+preset.label);
+});
+$('aspectSelect').onchange=()=>{if(platformPresetSelect)platformPresetSelect.value='custom';$('ratioLabel').textContent=$('aspectSelect').value;persist()};
 function applyEffects(){const b=Number($('brightness').value),c=Number($('contrast').value),sat=Number($('saturation').value);video.style.filter='brightness('+(1+b)+') contrast('+c+') saturate('+sat+')';$('brightnessValue').textContent=b.toFixed(2);$('contrastValue').textContent=c.toFixed(2);$('saturationValue').textContent=sat.toFixed(2);persist()}['brightness','contrast','saturation'].forEach(id=>$(id).addEventListener('input',applyEffects));$('resetEffectsBtn').onclick=()=>{$('brightness').value='0';$('contrast').value='1';$('saturation').value='1';applyEffects();toast('تمت إعادة ضبط الألوان')};
 $('projectName').oninput=persist;
 $('saveProjectBtn').onclick=()=>{const data={format:'CLIPAI_PROJECT_V1',name:$('projectName').value,aspect:$('aspectSelect').value,quality:$('qualitySelect').value,framing:$('framingSelect')?.value||'contain',fps:$('fpsSelect').value,musicVolume:Number($('musicVolume').value),brightness:Number($('brightness').value),contrast:Number($('contrast').value),saturation:Number($('saturation').value),clips:state.clips.map(c=>({name:c.name,start:c.start,end:c.end,duration:c.duration}))};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});download(blob,(data.name||'project')+'.clipai');toast('تم حفظ ملف إعدادات المشروع؛ أعد استيراد الوسائط عند فتحه')};
@@ -305,11 +397,19 @@ $('projectInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{
 function download(blob,name){const a=document.createElement('a');const url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)}
 async function loadEngine(){if(state.ffmpeg)return state.ffmpeg;$('engineStatus').textContent='جارٍ تحميل محرك FFmpeg؛ قد يستغرق ذلك أول مرة.';const [{FFmpeg},{fetchFile,toBlobURL}]=await Promise.all([import('@ffmpeg/ffmpeg'),import('@ffmpeg/util')]);state.fetchFile=fetchFile;const ffmpeg=new FFmpeg();ffmpeg.on('progress',({progress})=>{$('exportProgress').value=Math.round(progress*100);$('progressText').textContent=Math.round(progress*100)+'%'});ffmpeg.on('log',({message})=>{state.ffmpegLogs.push(message);if(message.includes('Error'))console.warn(message)});const base='https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd';await ffmpeg.load({coreURL:await toBlobURL(base+'/ffmpeg-core.js','text/javascript'),wasmURL:await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm')});state.ffmpeg=ffmpeg;$('engineStatus').textContent='محرك FFmpeg جاهز — التصدير يتم داخل المتصفح.';return ffmpeg}
 function createWatermarkPng(){return new Promise((resolve,reject)=>{const canvas=document.createElement('canvas');canvas.width=520;canvas.height=112;const ctx=canvas.getContext('2d');if(!ctx){reject(new Error('تعذر إنشاء العلامة المائية'));return;}const roundRect=(x,y,w,h,r)=>{ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();};ctx.clearRect(0,0,520,112);ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=14;ctx.fillStyle='rgba(10,10,18,.82)';roundRect(5,5,510,102,24);ctx.fill();ctx.shadowBlur=0;const gradient=ctx.createLinearGradient(20,18,94,94);gradient.addColorStop(0,'#b69cff');gradient.addColorStop(1,'#6744c8');ctx.fillStyle=gradient;roundRect(20,18,76,76,19);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(51,39);ctx.lineTo(51,73);ctx.lineTo(77,56);ctx.closePath();ctx.fill();ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.font='700 39px Arial,sans-serif';ctx.fillText('CLIP AI',112,51);ctx.fillStyle='rgba(231,224,255,.78)';ctx.font='600 13px Arial,sans-serif';ctx.fillText('AI VIDEO CREATOR',115,80);canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('تعذر تجهيز العلامة المائية')),'image/png');});}
-async function exportVideo(){if(!ensureServiceConsent()||state.exporting||!state.clips.length)return;const plan=getFreeExportPlan({isSubscriber:false,coinBalance:getCoinBalance(),clips:state.clips,selectedClipId:state.selected,betaMode:import.meta.env.VITE_CLIPAI_BETA_MODE==='true'});if(!plan.allowed){toast(plan.reason);return;}if(plan.adRequired&&!plan.adProviderReady){toast('التصدير المجاني ينتظر ربط مزود إعلانات معتمد. لن نحتسب رسالة تجريبية كإعلان.');$('engineStatus').textContent='لم يُربط مزود الإعلانات بعد؛ تم إيقاف التصدير المجاني حتى لا نتجاوز شرط الإعلان الإلزامي.';return;}state.exporting=true;updateButtons();$('progressWrap').hidden=false;$('exportProgress').value=0;$('progressText').textContent='0%';try{const ff=await loadEngine();for(const temp of ['concat.txt','output.mp4','final.mp4','watermarked.mp4','clipai-watermark.png',...state.clips.flatMap((_,i)=>['input_'+i+'.mp4','part_'+i+'.mp4'])]){try{await ff.deleteFile(temp)}catch{}}const files=[];const exportClips=plan.clips;for(let i=0;i<exportClips.length;i++){const c=exportClips[i],name='input_'+i+'.mp4',out='part_'+i+'.mp4';await ff.writeFile(name,await state.fetchFile(c.file));state.ffmpegLogs=[];try{await ff.exec(['-i',name])}catch{}const hasAudio=state.ffmpegLogs.some(line=>/Stream #0:\d+.*Audio:/i.test(line));const args=['-ss',String(c.start),'-i',name];if(!hasAudio)args.push('-f','lavfi','-i','anullsrc=channel_layout=stereo:sample_rate=44100');args.push('-t',String(Math.min(c.end-c.start,FREE_EXPORT_MAX_SECONDS)),'-vf');const ratio=$('aspectSelect').value;const q=Number($('qualitySelect').value);let w=Math.round(q*16/9),h=q;if(ratio==='9:16'){w=Math.round(q*9/16);h=q}if(ratio==='1:1'){w=q;h=q}w=Math.max(2,Math.round(w/2)*2);h=Math.max(2,Math.round(h/2)*2);const brightness=Number($('brightness').value),contrast=Number($('contrast').value),saturation=Number($('saturation').value);args.push(buildFrameFilter({width:w,height:h,brightness,contrast,saturation,fps:$('fpsSelect').value,fit:$('framingSelect')?.value||'contain'}));args.push('-map','0:v:0','-map',hasAudio?'0:a:0':'1:a:0','-pix_fmt','yuv420p','-c:v','libx264','-preset','ultrafast','-crf','23','-c:a','aac','-ar','44100','-ac','2','-b:a','128k','-movflags','+faststart',out);const code=await ff.exec(args);if(code!==0)throw new Error('تعذر تجهيز المقطع رقم '+(i+1));files.push(out)}const concat=files.map(f=>"file '"+f+"'").join('\n');await ff.writeFile('concat.txt',new TextEncoder().encode(concat));const concatCode=await ff.exec(['-f','concat','-safe','0','-i','concat.txt','-map','0:v:0','-map','0:a:0','-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p','-c:a','aac','-ar','44100','-ac','2','-b:a','128k','-movflags','+faststart','output.mp4']);if(concatCode!==0)throw new Error('تعذر دمج المقاطع؛ تحقق من صيغ الفيديو وحاول بملفات أقصر');let finalOutput='output.mp4';if(state.musicFile){const ext=(state.musicFile.name.split('.').pop()||'audio').replace(/[^a-z0-9]/gi,'').slice(0,8)||'audio';const musicName='background_audio.'+ext;await ff.writeFile(musicName,await state.fetchFile(state.musicFile));const total=exportClips.reduce((sum,clip)=>sum+Math.min(clip.end-clip.start,FREE_EXPORT_MAX_SECONDS),0);const volume=Math.max(0,Math.min(1,Number($('musicVolume').value)||0));const mixCode=await ff.exec(['-i','output.mp4','-i',musicName,'-filter_complex','[0:a:0]volume=1,apad,atrim=duration='+total+'[original];[1:a:0]volume='+volume+',apad,atrim=duration='+total+'[bg];[original][bg]amix=inputs=2:duration=longest:dropout_transition=2[aout]','-map','0:v:0','-map','[aout]','-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart','final.mp4']);if(mixCode!==0)throw new Error('تعذر مزج الصوت الأصلي مع الموسيقى الخلفية');finalOutput='final.mp4'}if(plan.watermark){const watermark=await createWatermarkPng();await ff.writeFile('clipai-watermark.png',new Uint8Array(await watermark.arrayBuffer()));const markCode=await ff.exec(['-i',finalOutput,'-loop','1','-i','clipai-watermark.png','-filter_complex',buildWatermarkOverlayFilter('moving'),'-map','0:v:0','-map','0:a:0?','-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p','-c:a','copy','-shortest','-movflags','+faststart','watermarked.mp4']);if(markCode!==0)throw new Error('تعذر إضافة العلامة المائية');finalOutput='watermarked.mp4';}const bytes=await ff.readFile(finalOutput);const exportedBlob=new Blob([bytes.buffer],{type:'video/mp4'});download(exportedBlob,($('projectName').value||'clip-ai')+'.mp4');window.dispatchEvent(new CustomEvent('clipai:export-complete',{detail:{blob:exportedBlob,aspectRatio:$('aspectSelect').value,quality:Number($('qualitySelect').value),framing:$('framingSelect')?.value||'contain',fps:Number($('fpsSelect').value),brightness:Number($('brightness').value),contrast:Number($('contrast').value),saturation:Number($('saturation').value),hasMusic:Boolean(state.musicFile),musicVolume:Number($('musicVolume').value),watermark:Boolean(plan.watermark),clipCount:exportClips.length,totalDuration:exportClips.reduce((sum,clip)=>sum+Math.min(clip.end-clip.start,FREE_EXPORT_MAX_SECONDS),0),clips:exportClips.map(clip=>({start:clip.start,end:clip.end}))}}));$('engineStatus').textContent='اكتمل التصدير بنجاح.';toast('اكتمل إنشاء ملف MP4');for(const f of [...files,'concat.txt','output.mp4','final.mp4','background_audio.'+(state.musicFile?(state.musicFile.name.split('.').pop()||'audio').replace(/[^a-z0-9]/gi,'').slice(0,8)||'audio':'audio'),...state.clips.map((_,i)=>'input_'+i+'.mp4'),'clipai-watermark.png','watermarked.mp4']){try{await ff.deleteFile(f)}catch{}}}catch(err){console.error(err);$('engineStatus').textContent='تعذر التصدير. قد لا يدعم المتصفح/الجهاز تشغيل محرك FFmpeg أو قد تكون الذاكرة غير كافية.';toast('فشل التصدير: '+(err?.message||'خطأ غير معروف'))}finally{state.exporting=false;updateButtons()}}
+async function exportVideo(){if(!ensureServiceConsent()||state.exporting||!state.clips.length)return;if(!state.clips.every(clip=>Number.isFinite(clip.duration)&&clip.duration>0&&clip.end>clip.start)){toast('انتظر حتى تكتمل قراءة مدة الفيديو وتجهيز الفريمات قبل بدء المونتاج.');return;}const plan=getFreeExportPlan({isSubscriber:false,coinBalance:getCoinBalance(),clips:state.clips,selectedClipId:state.selected,betaMode:import.meta.env.VITE_CLIPAI_BETA_MODE==='true'});if(!plan.allowed){toast(plan.reason);return;}if(plan.adRequired&&!plan.adProviderReady){toast('التصدير المجاني ينتظر ربط مزود إعلانات معتمد. لن نحتسب رسالة تجريبية كإعلان.');$('engineStatus').textContent='لم يُربط مزود الإعلانات بعد؛ تم إيقاف التصدير المجاني حتى لا نتجاوز شرط الإعلان الإلزامي.';return;}state.exporting=true;updateButtons();$('progressWrap').hidden=false;$('exportProgress').value=0;$('progressText').textContent='0%';try{const ff=await loadEngine();for(const temp of ['concat.txt','output.mp4','final.mp4','watermarked.mp4','clipai-watermark.png',...state.clips.flatMap((_,i)=>['input_'+i+'.mp4','part_'+i+'.mp4'])]){try{await ff.deleteFile(temp)}catch{}}const files=[];const exportClips=plan.clips;for(let i=0;i<exportClips.length;i++){const c=exportClips[i],name='input_'+i+'.mp4',out='part_'+i+'.mp4';await ff.writeFile(name,await state.fetchFile(c.file));state.ffmpegLogs=[];try{await ff.exec(['-i',name])}catch{}const hasAudio=state.ffmpegLogs.some(line=>/Stream #0:\d+.*Audio:/i.test(line));const args=['-ss',String(c.start),'-i',name];if(!hasAudio)args.push('-f','lavfi','-i','anullsrc=channel_layout=stereo:sample_rate=44100');args.push('-t',String(Math.min(c.end-c.start,FREE_EXPORT_MAX_SECONDS)),'-vf');const ratio=$('aspectSelect').value;const q=Number($('qualitySelect').value);let w=Math.round(q*16/9),h=q;if(ratio==='9:16'){w=Math.round(q*9/16);h=q}if(ratio==='1:1'){w=q;h=q}w=Math.max(2,Math.round(w/2)*2);h=Math.max(2,Math.round(h/2)*2);const brightness=Number($('brightness').value),contrast=Number($('contrast').value),saturation=Number($('saturation').value);args.push(buildFrameFilter({width:w,height:h,brightness,contrast,saturation,fps:$('fpsSelect').value,fit:$('framingSelect')?.value||'contain'}));args.push('-map','0:v:0','-map',hasAudio?'0:a:0':'1:a:0','-pix_fmt','yuv420p','-c:v','libx264','-preset','ultrafast','-crf','23','-c:a','aac','-ar','44100','-ac','2','-b:a','128k','-movflags','+faststart',out);const code=await ff.exec(args);try{if(code!==0)throw new Error('تعذر تجهيز المقطع رقم '+(i+1));files.push(out)}finally{try{await ff.deleteFile(name)}catch{}}}const concat=files.map(f=>"file '"+f+"'").join('\n');await ff.writeFile('concat.txt',new TextEncoder().encode(concat));const concatCode=await ff.exec(['-f','concat','-safe','0','-i','concat.txt','-map','0:v:0','-map','0:a:0','-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p','-c:a','aac','-ar','44100','-ac','2','-b:a','128k','-movflags','+faststart','output.mp4']);if(concatCode!==0)throw new Error('تعذر دمج المقاطع؛ تحقق من صيغ الفيديو وحاول بملفات أقصر');let finalOutput='output.mp4';if(state.musicFile){const ext=(state.musicFile.name.split('.').pop()||'audio').replace(/[^a-z0-9]/gi,'').slice(0,8)||'audio';const musicName='background_audio.'+ext;await ff.writeFile(musicName,await state.fetchFile(state.musicFile));const total=exportClips.reduce((sum,clip)=>sum+Math.min(clip.end-clip.start,FREE_EXPORT_MAX_SECONDS),0);const volume=Math.max(0,Math.min(1,Number($('musicVolume').value)||0));const mixCode=await ff.exec(['-i','output.mp4','-i',musicName,'-filter_complex','[0:a:0]volume=1,apad,atrim=duration='+total+'[original];[1:a:0]volume='+volume+',apad,atrim=duration='+total+'[bg];[original][bg]amix=inputs=2:duration=longest:dropout_transition=2[aout]','-map','0:v:0','-map','[aout]','-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart','final.mp4']);if(mixCode!==0)throw new Error('تعذر مزج الصوت الأصلي مع الموسيقى الخلفية');finalOutput='final.mp4'}if(plan.watermark){const watermark=await createWatermarkPng();await ff.writeFile('clipai-watermark.png',new Uint8Array(await watermark.arrayBuffer()));const markCode=await ff.exec(['-i',finalOutput,'-loop','1','-i','clipai-watermark.png','-filter_complex',buildWatermarkOverlayFilter('moving'),'-map','0:v:0','-map','0:a:0?','-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p','-c:a','copy','-shortest','-movflags','+faststart','watermarked.mp4']);if(markCode!==0)throw new Error('تعذر إضافة العلامة المائية');finalOutput='watermarked.mp4';}const bytes=await ff.readFile(finalOutput);const exportedBlob=new Blob([bytes.buffer],{type:'video/mp4'});download(exportedBlob,($('projectName').value||'clip-ai')+'.mp4');window.dispatchEvent(new CustomEvent('clipai:export-complete',{detail:{blob:exportedBlob,aspectRatio:$('aspectSelect').value,quality:Number($('qualitySelect').value),framing:$('framingSelect')?.value||'contain',fps:Number($('fpsSelect').value),brightness:Number($('brightness').value),contrast:Number($('contrast').value),saturation:Number($('saturation').value),hasMusic:Boolean(state.musicFile),musicVolume:Number($('musicVolume').value),watermark:Boolean(plan.watermark),clipCount:exportClips.length,totalDuration:exportClips.reduce((sum,clip)=>sum+Math.min(clip.end-clip.start,FREE_EXPORT_MAX_SECONDS),0),clips:exportClips.map(clip=>({start:clip.start,end:clip.end}))}}));$('engineStatus').textContent='اكتمل التصدير بنجاح.';toast('اكتمل إنشاء ملف MP4');for(const f of [...files,'concat.txt','output.mp4','final.mp4','background_audio.'+(state.musicFile?(state.musicFile.name.split('.').pop()||'audio').replace(/[^a-z0-9]/gi,'').slice(0,8)||'audio':'audio'),...state.clips.map((_,i)=>'input_'+i+'.mp4'),'clipai-watermark.png','watermarked.mp4']){try{await ff.deleteFile(f)}catch{}}}catch(err){console.error(err);$('engineStatus').textContent='تعذر التصدير. قد لا يدعم المتصفح/الجهاز تشغيل محرك FFmpeg أو قد تكون الذاكرة غير كافية.';toast('فشل التصدير: '+(err?.message||'خطأ غير معروف'))}finally{state.exporting=false;updateButtons()}}
 $('exportBtn').onclick=exportVideo;
 $('helpBtn').onclick=()=>{$('dialogTitle').textContent='طريقة استخدام CLIP AI';$('dialogText').textContent='استورد فيديوهات متعددة، اختر مقطعًا، اضبط بدايته ونهايته، ثم رتّب المقاطع أو قسّمها عند مؤشر التشغيل. زر تصدير MP4 يشغّل محرك FFmpeg داخل المتصفح. الملفات لا تُرفع إلى خادم. التصدير قد يستهلك ذاكرة كبيرة على الهواتف.';$('infoDialog').showModal()};
 $('closeDialog').onclick=()=>$('infoDialog').close();
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{const tab=b.dataset.tab;if(tab==='editor'){document.querySelector('.workspace-heading')?.scrollIntoView({behavior:'smooth'});return}if(tab==='auto'){document.getElementById('creatorBrainPanel')?.scrollIntoView({behavior:'smooth'});return}const msg=tab==='lab'?'مختبر AI سيستضيف تجارب النماذج وتقييم الجودة والتكلفة قبل تفعيلها للمستخدمين.':'قسم المشاريع المحفوظة محليًا قيد التوسعة.';$('dialogTitle').textContent=b.textContent.trim();$('dialogText').textContent=msg;$('infoDialog').showModal()});
+document.documentElement.dataset.mobileView='editor';
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
+ const tab=b.dataset.tab;
+ document.documentElement.dataset.mobileView=tab;
+ document.querySelectorAll('[data-tab]').forEach(item=>{
+  const active=item.dataset.tab===tab;
+  item.classList.toggle('active',active);
+  if(item.closest('.mobile-nav'))item.setAttribute('aria-pressed',String(active));
+ });if(tab==='editor'){document.getElementById('settingsPanel')?.setAttribute('hidden','');document.querySelector('.workspace-heading')?.scrollIntoView({behavior:'smooth'});return}if(tab==='auto'){document.getElementById('settingsPanel')?.setAttribute('hidden','');document.getElementById('creatorBrainPanel')?.scrollIntoView({behavior:'smooth'});return}if(tab==='settings'){const panel=document.getElementById('settingsPanel');panel?.removeAttribute('hidden');panel?.scrollIntoView({behavior:'smooth'});return}const msg=tab==='lab'?'مختبر AI سيستضيف تجارب النماذج وتقييم الجودة والتكلفة قبل تفعيلها للمستخدمين.':'قسم المشاريع المحفوظة محليًا قيد التوسعة.';$('dialogTitle').textContent=b.textContent.trim();$('dialogText').textContent=msg;$('infoDialog').showModal()});
 window.addEventListener('beforeunload',()=>{state.clips.forEach(c=>URL.revokeObjectURL(c.url));if(state.musicUrl)URL.revokeObjectURL(state.musicUrl)});
 try{const recovered=JSON.parse(localStorage.getItem('clipai-project-meta')||'null');if(recovered?.format==='CLIPAI_PROJECT_V1'){state.pendingProject=recovered;$('projectName').value=recovered.name||$('projectName').value;if(recovered.aspect)$('aspectSelect').value=recovered.aspect;if(recovered.quality)$('qualitySelect').value=recovered.quality;if(recovered.framing&&$('framingSelect'))$('framingSelect').value=recovered.framing;if(recovered.fps)$('fpsSelect').value=recovered.fps;if(recovered.musicVolume!==undefined)$('musicVolume').value=String(recovered.musicVolume);if(recovered.brightness!==undefined)$('brightness').value=String(recovered.brightness);if(recovered.contrast!==undefined)$('contrast').value=String(recovered.contrast);if(recovered.saturation!==undefined)$('saturation').value=String(recovered.saturation);applyEffects();$('ratioLabel').textContent=$('aspectSelect').value;toast('تم استرجاع بيانات مشروعك السابق؛ أعد استيراد الفيديوهات والصوت الأصليين.')}}catch{localStorage.removeItem('clipai-project-meta')}
 $('checkDeviceBtn')?.addEventListener('click',checkLocalDevice);

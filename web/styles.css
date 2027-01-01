@@ -341,3 +341,14 @@ button:not(:disabled):hover{filter:brightness(1.09)}
   .workspace-heading{flex-direction:column}
   .workspace-heading .new-project{width:100%}
 }
+
+
+/* Official platform embeds are preview-only; local media remains editable on-device. */
+.preview-stage .platform-preview-frame{
+  display:block;width:100%;height:100%;min-height:240px;border:0;
+  background:#050507;aspect-ratio:16/9
+}
+@media(max-width:850px){
+  .preview-stage:has(.platform-preview-frame){height:auto;min-height:220px;aspect-ratio:16/9}
+  .preview-stage .platform-preview-frame{height:100%;min-height:220px}
+}
